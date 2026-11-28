@@ -341,6 +341,9 @@ function lockDownWebContents() {
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(['fullscreen', 'window-management', 'clipboard-sanitized-write', 'media'].includes(permission) && wc.getURL().startsWith('http://127.0.0.1')));
 }
 
+// Let the projector window play the pre-service music without needing a click.
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+
 app.whenReady().then(async () => {
   try {
     settings = createSettings(path.join(app.getPath('userData'), 'desktop-settings.json'), safeStorage);

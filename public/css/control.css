@@ -334,3 +334,13 @@ body.simple-mode #tabbtn-media, body.simple-mode #tabbtn-tools { display: none; 
 .btn-link { display: inline-block; padding: 6px 10px; border: 1px solid var(--line, #2a2a44); border-radius: 6px; font-size: 12px; color: var(--text); text-decoration: none; }
 .btn-link:hover { background: rgba(255,255,255,0.06); }
 .form-hint a { color: var(--gold, #e8b64a); }
+
+/* ---- Auto-advance + music ---- */
+.auto-adv { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; color: #aaa; margin: 0 0 10px; padding: 8px 10px; border: 1px dashed var(--line, #2a2a44); border-radius: 8px; }
+.music-now { font-weight: 700; margin-bottom: 8px; color: var(--text); font-size: 13px; }
+.music-list { max-height: 170px; overflow: auto; margin: 8px 0; }
+.music-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+.music-item:hover { background: rgba(255,255,255,0.06); }
+.music-item.on { background: rgba(232,182,74,0.16); color: var(--text); }
+.music-item .mi-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.music-item .mi-x { background: none; border: 0; color: #888; cursor: pointer; padding: 0 4px; }

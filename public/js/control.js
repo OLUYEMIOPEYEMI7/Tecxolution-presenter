@@ -1446,6 +1446,7 @@ function reloadMediaLibrary() {
 reloadMediaLibrary();
 
 function renderMediaLibrary(items) {
+  items = items.filter((i) => i.kind !== 'audio'); // music lives in Tools > Music
   const container = document.getElementById('media-library');
   if (items.length === 0) {
     container.innerHTML = '<p style="color:#666; font-size:11px; margin:0;">No media uploaded yet.</p>';

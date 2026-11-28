@@ -192,6 +192,22 @@ const uploadMediaVideo = multer({
   limits: { fileSize: 40 * 1024 * 1024 }, // 40MB — for longer clips, paste a link instead (keeps the 512MB free instance from running out of memory)
   fileFilter: (req, file, cb) => cb(null, /^video\//.test(file.mimetype)),
 });
+const uploadMediaAudio = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 25 * 1024 * 1024 }, // 25MB per track
+  fileFilter: (req, file, cb) => cb(null, /^audio\//.test(file.mimetype) || /\.(mp3|m4a|aac|ogg|oga|wav|flac|webm)$/i.test(file.originalname)),
+});
+function sniffAudioMime(buf) {
+  if (!buf || buf.length < 12) return null;
+  const h = buf.slice(0, 4).toString('latin1');
+  if (h.startsWith('ID3') || (buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0)) return 'audio/mpeg';
+  if (h === 'OggS') return 'audio/ogg';
+  if (h === 'fLaC') return 'audio/flac';
+  if (h === 'RIFF' && buf.slice(8, 12).toString('latin1') === 'WAVE') return 'audio/wav';
+  if (buf.slice(4, 8).toString('latin1') === 'ftyp') return 'audio/mp4';
+  if (buf.slice(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]))) return 'audio/webm';
+  return null;
+}
 const uploadPptx = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 50 * 1024 * 1024 }, // 50MB
@@ -264,7 +280,7 @@ async function listMediaLibrary() {
       SELECT m.id, m.kind, m.title, m.mimetype, m.external_url, m.storage_path,
         (SELECT count(*) FROM wp_media s WHERE s.parent_id = m.id) AS slide_count
       FROM wp_media m
-      WHERE m.kind IN ('image','video','deck')
+      WHERE m.kind IN ('image','video','deck','audio')
       ORDER BY m.created_at DESC
       LIMIT 100
     `);
@@ -276,7 +292,7 @@ async function listMediaLibrary() {
     }));
   }
   const data = loadMediaJson();
-  const topLevel = data.items.filter((i) => ['image', 'video', 'deck'].includes(i.kind)).sort((a, b) => b.createdAt - a.createdAt);
+  const topLevel = data.items.filter((i) => ['image', 'video', 'deck', 'audio'].includes(i.kind)).sort((a, b) => b.createdAt - a.createdAt);
   return topLevel.map((i) => ({
     id: i.id, kind: i.kind, title: i.title, mimetype: i.mimetype,
     url: i.kind === 'video' && i.externalUrl ? i.externalUrl : `/api/media/file/${i.id}`,
@@ -749,6 +765,7 @@ function titleOf(st) {
 function sameLive(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
 function setLive(next) {
   recordSongUse(next, null);
+  if (audioState.autoFade && next && ['song', 'scripture', 'free-text'].includes(next.type)) audioFadeOut(); // music out when the worship starts
   if (liveState && liveState.type !== 'blank' && !sameLive(liveState, next)) {
     backStack.push(liveState);
     if (backStack.length > BACK_MAX) backStack.shift();
@@ -1582,6 +1599,20 @@ app.post('/api/media/video', uploadMediaVideo.single('file'), async (req, res) =
   }
 });
 
+// Music: an uploaded track (mp3 / m4a / ogg / wav), played on the projector computer.
+app.post('/api/media/audio', uploadMediaAudio.single('file'), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Choose an audio file (mp3, m4a, ogg or wav, up to 25MB)' });
+  const mime = sniffAudioMime(req.file.buffer);
+  if (!mime) return res.status(400).json({ error: 'That does not look like an audio file — please use MP3, M4A, OGG or WAV' });
+  const title = sec.str((req.body.title || req.file.originalname || 'Track').replace(/\.[^.]+$/, '').trim(), 200) || 'Track';
+  try {
+    const id = await saveMediaRow({ kind: 'audio', title, mimetype: mime, buffer: req.file.buffer });
+    res.json({ id, kind: 'audio', title, url: `/api/media/file/${id}` });
+  } catch (e) {
+    res.status(500).json({ error: 'Could not save audio: ' + e.message });
+  }
+});
+
 // PowerPoint upload: converts every slide to a PNG (via LibreOffice + poppler)
 // and stores them as a "deck" so the presenter can click through it exactly
 // like a song's slides — no PowerPoint software needed on the display machine.
@@ -1858,8 +1889,18 @@ const BUILD_ID = (() => {
   } catch (e) { return String(Date.now()); }
 })();
 
+// ---- Music player: the queue and play state live here; the projector page plays it. ----
+let audioState = { queue: [], index: -1, playing: false, volume: 0.8, loop: true, autoFade: false, fadeMs: 4000, fadeSeq: 0, seq: 0 };
+function emitAudio() { audioState.seq++; io.emit('audio-state', audioState); }
+function audioFadeOut() {
+  if (!audioState.playing) return;
+  audioState.playing = false; audioState.fadeSeq++;
+  emitAudio();
+}
+
 io.on('connection', (socket) => {
   socket.emit('build-id', BUILD_ID);
+  socket.emit('audio-state', audioState);
   // Catch up any newly-connected client on every channel (also what makes a
   // reconnect after a Wi-Fi blip or server restart instantly correct).
   socket.emit('server-time', Date.now());
@@ -1938,6 +1979,60 @@ io.on('connection', (socket) => {
     io.emit('live-state', liveState);
     persistState();
   }, 'live-style'));
+
+  // Fix a typo (or change a line) on the screen while it is showing: replaces the
+  // text of the slide that is live, without touching Back/Forward history.
+  socket.on('live-edit', guard((payload) => {
+    if (!liveState || !payload || typeof payload !== 'object') return;
+    let cand = null;
+    if (liveState.type === 'song' && Array.isArray(payload.pairs)) cand = { ...liveState, pairs: payload.pairs };
+    else if ((liveState.type === 'scripture' || liveState.type === 'free-text') && typeof payload.text === 'string') cand = { ...liveState, text: payload.text };
+    const clean = cand && sec.sanitizeState(cand);
+    if (!clean) return;
+    liveState = { ...liveState, pairs: clean.pairs !== undefined ? clean.pairs : liveState.pairs, text: clean.text !== undefined ? clean.text : liveState.text };
+    if (liveState.type === 'song') delete liveState.text; else delete liveState.pairs;
+    if (previewState && sameLive({ ...previewState, pairs: 0, text: 0 }, { ...liveState, pairs: 0, text: 0 })) previewState = { ...liveState }; // preview showed the same slide: keep it in step
+    logAct(socket.data.role, 'Edited the text on screen: ' + titleOf(liveState));
+    io.emit('live-state', liveState);
+    io.emit('preview-state', previewState);
+    persistState();
+  }, 'live-edit'));
+
+  // Music player controls
+  socket.on('audio-cmd', guard((c) => {
+    if (!c || typeof c !== 'object') return;
+    const a = audioState;
+    const n = a.queue.length;
+    const cmd = sec.str(c.cmd, 20);
+    if (cmd === 'queue') {
+      a.queue = (Array.isArray(c.items) ? c.items : []).slice(0, 100).map((i) => ({ id: sec.str(i && i.id, 100), title: sec.str(i && i.title, 200), url: sec.safeUrl(i && i.url) })).filter((i) => i.url);
+      if (a.index >= a.queue.length) { a.index = -1; a.playing = false; }
+    } else if (cmd === 'play') {
+      const i = Number.isInteger(c.index) ? c.index : (a.index >= 0 ? a.index : 0);
+      if (i >= 0 && i < n) { a.index = i; a.playing = true; a.cmdPlay = (a.cmdPlay || 0) + 1; } else return;
+    } else if (cmd === 'pause') a.playing = false;
+    else if (cmd === 'stop') { a.playing = false; a.index = -1; }
+    else if (cmd === 'fade') { if (!a.playing) return; a.playing = false; a.fadeSeq++; }
+    else if (cmd === 'next' && n) { a.index = (a.index + 1) % n; a.playing = true; a.cmdPlay = (a.cmdPlay || 0) + 1; }
+    else if (cmd === 'prev' && n) { a.index = (a.index - 1 + n) % n; a.playing = true; a.cmdPlay = (a.cmdPlay || 0) + 1; }
+    else if (cmd === 'volume') a.volume = Math.min(1, Math.max(0, Number(c.value) || 0));
+    else if (cmd === 'loop') a.loop = !!c.value;
+    else if (cmd === 'autofade') a.autoFade = !!c.value;
+    else if (cmd === 'fadems') a.fadeMs = Math.round(Math.min(15000, Math.max(500, Number(c.value) || 4000)));
+    else return;
+    emitAudio();
+  }, 'audio-cmd'));
+  // The projector tells us a track finished so the next one can start.
+  socket.on('audio-ended', (idx) => {
+    if (socket.data.output !== 'display') return;
+    const a = audioState;
+    if (!a.playing || idx !== a.index) return;
+    if (a.index < a.queue.length - 1) a.index++;
+    else if (a.loop && a.queue.length) a.index = 0;
+    else { a.playing = false; a.index = -1; }
+    a.cmdPlay = (a.cmdPlay || 0) + 1;
+    emitAudio();
+  });
 
   socket.on('live-back', guard(() => {
     if (!backStack.length) return;

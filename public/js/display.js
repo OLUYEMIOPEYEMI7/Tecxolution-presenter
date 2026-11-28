@@ -164,6 +164,7 @@ function render(state) {
   } else if (state.type === 'image') {
     stageImage.src = state.url || '';
     stageImage.style.display = 'block';
+    stageImage.classList.remove('img-in'); void stageImage.offsetWidth; stageImage.classList.add('img-in'); // soft fade-in (setting: Slide transitions)
     stageImageBlur.style.backgroundImage = state.url ? `url('${state.url}')` : '';
     applyImageLayout();
     stageContent.innerHTML = '';
@@ -315,6 +316,8 @@ socket.on('settings-state', (s) => {
   root.style.setProperty('--font-scale', s.fontScale || 1);
   root.style.setProperty('--line-spacing', s.lineSpacing || 1.32);
   root.dataset.font = s.fontFamily || 'sans';
+  root.dataset.trans = s.transition || 'fade';
+  root.style.setProperty('--trans-ms', (s.transitionMs || 280) + 'ms');
   root.dataset.align = s.align || 'center';
   root.dataset.caps = s.caps ? '1' : '0';
   root.dataset.shadow = String(s.shadow == null ? 1 : s.shadow);
@@ -357,3 +360,42 @@ socket.on('alert-state', (a) => {
 
 // Don't hold a stale video/iframe when the projector tab is hidden then shown.
 document.addEventListener('visibilitychange', () => { if (!document.hidden) fitContent(); });
+
+
+// ---- Music: the projector computer plays the queue the operator builds ----
+// (embedded previews never play, so the sound comes out exactly once)
+const isPreviewFrame = isEmbeddedPreview || ['preview'].includes(new URLSearchParams(location.search).get('mode')) || new URLSearchParams(location.search).get('embed') === '1';
+if (!isPreviewFrame) {
+  const bgm = new Audio();
+  bgm.preload = 'auto';
+  let seenPlay = -1; let seenFade = -1; let want = null; let fadeTimer = null; let curIdx = -2;
+  const hint = document.createElement('button');
+  hint.textContent = '🔊 Click once to allow music';
+  hint.style.cssText = 'position:fixed;right:16px;top:16px;z-index:99999;display:none;background:rgba(0,0,0,.75);color:#fff;border:1px solid #fff;border-radius:8px;padding:8px 14px;font:14px sans-serif;cursor:pointer';
+  hint.onclick = () => { hint.style.display = 'none'; if (want && want.playing) bgm.play().catch(() => {}); };
+  document.addEventListener('DOMContentLoaded', () => document.body.appendChild(hint));
+  if (document.body) document.body.appendChild(hint);
+  const tryPlay = () => bgm.play().then(() => { hint.style.display = 'none'; }).catch(() => { hint.style.display = 'block'; });
+  bgm.addEventListener('ended', () => socket.emit('audio-ended', curIdx));
+  socket.on('audio-state', (a) => {
+    want = a;
+    const track = a.queue[a.index];
+    clearTimeout(fadeTimer);
+    if (a.fadeSeq !== seenFade) {
+      const first = seenFade === -1; seenFade = a.fadeSeq;
+      if (!first && !a.playing && !bgm.paused) { // fade out, then stop
+        const start = bgm.volume; const t0 = Date.now(); const ms = a.fadeMs || 4000;
+        const tick = () => { const k = Math.min(1, (Date.now() - t0) / ms); bgm.volume = start * (1 - k); if (k < 1) fadeTimer = setTimeout(tick, 60); else { bgm.pause(); } };
+        tick(); return;
+      }
+    }
+    bgm.volume = a.volume;
+    if (!a.playing || !track) { bgm.pause(); if (!track) { bgm.removeAttribute('src'); curIdx = -2; } return; }
+    if (a.index !== curIdx || a.cmdPlay !== seenPlay) {
+      if (a.index !== curIdx || bgm.src.indexOf(track.url) < 0) { bgm.src = track.url; }
+      bgm.currentTime = 0;
+      curIdx = a.index; seenPlay = a.cmdPlay;
+    }
+    tryPlay();
+  });
+}
