@@ -52,3 +52,14 @@ socket.on('alert-state', (a) => {
   el.textContent = a.text; el.classList.add('on');
   hideAlert = setTimeout(() => el.classList.remove('on'), Math.max(500, a.until - serverNow()));
 });
+
+// Sermon notes: shown here only — never on the church screen.
+socket.on('notes-state', (n) => {
+  const has = n && n.text && n.text.trim();
+  $('sm-notes').hidden = !has;
+  document.body.classList.toggle('has-notes', !!has);
+  if (!has) return;
+  $('sm-notes-title').textContent = n.title || 'Notes';
+  $('sm-notes-body').style.fontSize = 'calc(clamp(16px, 2vw, 30px) * ' + ((n.size || 100) / 100) + ')';
+  $('sm-notes-body').innerHTML = esc(n.text).replace(/\n/g, '<br>');
+});

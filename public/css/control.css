@@ -344,3 +344,8 @@ body.simple-mode #tabbtn-media, body.simple-mode #tabbtn-tools { display: none; 
 .music-item.on { background: rgba(232,182,74,0.16); color: var(--text); }
 .music-item .mi-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .music-item .mi-x { background: none; border: 0; color: #888; cursor: pointer; padding: 0 4px; }
+
+/* ---- Screens ---- */
+.screens-list { display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+.screen-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line, #2a2a44); border-radius: 6px; }
+.screen-row button { padding: 3px 8px; font-size: 11px; margin-left: 4px; }

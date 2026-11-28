@@ -110,6 +110,7 @@
       <div class="scripture-box">
         <div id="schedule-list" style="margin-bottom:8px;"><p style="color:#666; font-size:12px; margin:0;">Empty — click "+ Schedule" on any slide/scripture to build your service order.</p></div>
         <button class="secondary" onclick="clearSchedule()" style="font-size:11px;">Clear Schedule</button>
+        <a class="btn-link" href="/schedule/print" target="_blank" rel="noopener" style="font-size:11px;">🖨 Print run sheet / PDF</a>
       </div>
       <h2>📋 Service templates</h2>
       <div class="scripture-box" id="tpl-box">
@@ -139,6 +140,7 @@
           </div>
         </div>
         <select id="bible-version-select" style="width:100%; margin-top:6px; padding:7px; border-radius:6px; border:1px solid #333; background:#0b0b1a; color:#fff; font-size:12px;"></select>
+        <select id="bible-version2-select" title="Show a second Bible version under the first (e.g. KJV with a Yoruba Bible)" style="width:100%; margin-top:6px; padding:7px; border-radius:6px; border:1px solid #333; background:#0b0b1a; color:#fff; font-size:12px;"><option value="">Second version: none</option></select>
         <div style="display:flex; gap:8px; margin-top:6px;">
           <button onclick="stageScripture()" ondblclick="stageScripture(true)" title="Click to stage · double-click to go live instantly">Stage in Preview</button>
           <button class="secondary" onclick="addScriptureToSchedule()">+ Schedule</button>
@@ -317,7 +319,43 @@
           <select id="lines-per-slide"><option value="0">As written</option><option value="2">2 lines</option><option value="3">3 lines</option><option value="4">4 lines</option></select></label>
       </div>
       <p class="hint">Typography applies instantly to the projector. Long slides still shrink to fit automatically.</p>
-<h2>🎵 Music</h2>
+<h2>📹 Live Camera</h2>
+      <div class="scripture-box" id="cam-box">
+        <div class="mini-row" style="margin-top:0;">
+          <button class="secondary" id="cam-scan">Find cameras</button>
+          <select id="cam-select" class="mini-input" style="flex:1;min-width:0;"><option value="">— press Find cameras —</option></select>
+        </div>
+        <div class="mini-row">
+          <button class="secondary" id="cam-stage">Preview</button>
+          <button id="cam-live">Show on screen</button>
+        </div>
+        <p class="hint" id="cam-status">The camera must be plugged into the projector computer. The first time, allow camera access in that window.</p>
+      </div><h2>🖥 Screens</h2>
+      <div class="scripture-box" id="screens-box">
+        <div id="screens-list" class="screens-list"><p class="hint" style="margin:0;">No projector connected yet.</p></div>
+        <button class="secondary" id="screen-open" style="margin-top:8px;" title="Open another output, e.g. for the foyer or choir room">＋ Open another screen</button>
+        <p class="hint">Each extra screen shows the same service but can be blacked out on its own.</p>
+      </div><h2>📝 Sermon Notes</h2>
+      <div class="scripture-box" id="notes-box">
+        <input type="text" id="notes-title" class="form-input" placeholder="Title (optional) — e.g. The Good Shepherd" style="font-size:12px;padding:7px 10px;" />
+        <textarea id="notes-text" class="form-textarea" rows="6" placeholder="Points, verses and reminders. They appear on the stage monitor only — the congregation never sees them." style="margin-top:6px;"></textarea>
+        <div class="mini-row"><label style="font-size:12px;color:#aaa;">Text size <input type="range" id="notes-size" min="60" max="200" step="10" value="100" style="width:110px"></label>
+          <button class="secondary" id="notes-clear">Clear</button> <a class="btn-link" href="/stage" target="_blank" rel="noopener">Open stage monitor</a></div>
+      </div><h2>🗓 Planning Center</h2>
+      <div class="scripture-box" id="pco-box">
+        <div id="pco-setup">
+          <input type="text" id="pco-app" class="form-input" placeholder="Application ID" autocomplete="off" style="font-size:12px;padding:7px 10px;" />
+          <input type="password" id="pco-secret" class="form-input" placeholder="Secret" autocomplete="off" style="font-size:12px;padding:7px 10px;margin-top:6px;" />
+          <button id="pco-save" style="margin-top:8px;">Connect</button>
+          <p class="hint">Create a Personal Access Token at api.planningcenteronline.com/oauth/applications and paste the two values here. They are stored encrypted and never shown again.</p>
+        </div>
+        <div id="pco-ready" hidden>
+          <div class="mini-row" style="margin-top:0;"><button class="secondary" id="pco-load">Load upcoming plans</button> <button class="danger" id="pco-off">Disconnect</button></div>
+          <select id="pco-plans" class="mini-input" style="width:100%;margin-top:6px;"></select>
+          <button id="pco-import" style="margin-top:6px;">Add plan to schedule</button>
+        </div>
+        <div id="pco-result" class="hint"></div>
+      </div><h2>🎵 Music</h2>
       <div class="scripture-box" id="music-box">
         <div id="music-now" class="music-now">Nothing playing</div>
         <div class="mini-row">
@@ -347,6 +385,8 @@
         <div class="mini-row">
           <input type="text" id="timer-label" class="mini-input" placeholder="Label (e.g. Service starts in)" maxlength="80" style="flex:1" />
           <label><input type="checkbox" id="timer-on-display" checked /> Take over projector screen</label>
+          <label><input type="checkbox" id="timer-full" /> Branded full-screen look</label>
+          <label title="Needs this control page to stay open"><input type="checkbox" id="timer-auto" /> Put the first schedule item on screen at zero</label>
         </div>
         <p id="timer-status" style="font-size:11px; color:#999; margin:6px 0 0;">No timer running</p>
         <div class="mini-row" style="margin-top:12px;">
@@ -731,6 +771,7 @@ Chorus
   <script src="/js/control-ops.js"></script>
   <script src="/js/control-songs.js"></script>
   <script src="/js/control-live.js"></script>
+  <script src="/js/control-more.js"></script>
   <script src="/js/scripture-nav.js"></script>
   <script src="/js/desktop-ui.js"></script>
 </body>

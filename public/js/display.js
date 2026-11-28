@@ -1,6 +1,6 @@
 const socket = io();
 if (window.watchBuild) window.watchBuild(socket);
-socket.on('connect', () => { { const qs = new URLSearchParams(location.search); socket.emit('hello', (qs.get('mode') === 'preview' || qs.get('embed') === '1') ? 'preview' : 'display'); } window.syncServerTime(socket); });
+socket.on('connect', () => { { const qs = new URLSearchParams(location.search); socket.emit('hello', (qs.get('mode') === 'preview' || qs.get('embed') === '1') ? 'preview' : 'display', qs.get('out') || 'main'); } window.syncServerTime(socket); });
 
 // Auto-fullscreen when launched from the Control Room's "Open Projection
 // Screen" button. This can silently fail (the click's user-activation can
@@ -74,6 +74,7 @@ const stageImage = document.getElementById('stage-image');
 const stageImageBlur = document.getElementById('stage-image-blur');
 const stageVideo = document.getElementById('stage-video');
 const stageVideoEmbed = document.getElementById('stage-video-embed');
+const stageCamera = document.getElementById('stage-camera');
 const tickerBar = document.getElementById('ticker-bar');
 const tickerText = document.getElementById('ticker-text');
 let tickerActive = false;
@@ -122,6 +123,7 @@ function render(state) {
   stageVideoEmbed.src = 'about:blank';
   stageVideoEmbed.style.display = 'none';
   stageImage.style.display = 'none';
+  if (state.type !== 'camera') stopCamera();
 
   if (state.type === 'song') {
     let html = '';
@@ -142,11 +144,22 @@ function render(state) {
     stageContent.innerHTML = html;
     stageLabel.textContent = state.label || '';
   } else if (state.type === 'scripture') {
+    if (state.text2) {
+      // Two Bible versions on one slide (e.g. KJV with Yoruba): each in its own block.
+      stageContent.innerHTML = `
+      <div class="scripture-ref">${escapeHtml(state.reference || '')}</div>
+      <div class="scripture-text scr-dual">${escapeHtml(state.text || '')}</div>
+      <div class="scripture-translation">${escapeHtml(state.translation || '')}</div>
+      <div class="scripture-text scr-dual scr-second">${escapeHtml(state.text2)}</div>
+      <div class="scripture-translation">${escapeHtml(state.translation2 || '')}</div>
+    `;
+    } else {
     stageContent.innerHTML = `
       <div class="scripture-ref">${escapeHtml(state.reference || '')}</div>
       <div class="scripture-text">${escapeHtml(state.text || '')}</div>
       <div class="scripture-translation">${escapeHtml(state.translation || '')}</div>
     `;
+    }
     stageLabel.textContent = '';
   } else if (state.type === 'free-text') {
     // Plain typed text/announcement slide — no reference or translation line,
@@ -161,6 +174,13 @@ function render(state) {
     if (st.bold === false) css.push('font-weight:400');
     stageContent.innerHTML = `<div class="free-text-body" style="${css.join(';')}">${lines}</div>`;
     stageLabel.textContent = state.label || '';
+  } else if (state.type === 'camera') {
+    stageContent.innerHTML = '';
+    stageLabel.textContent = '';
+    if (isPreviewFrame) {
+      // The small previews do not open the camera — only the real projector does.
+      stageContent.innerHTML = `<div class="cam-placeholder">📹 ${escapeHtml(state.camLabel || 'Camera')}<small>shown live on the projector</small></div>`;
+    } else startCamera(state.deviceId);
   } else if (state.type === 'image') {
     stageImage.src = state.url || '';
     stageImage.style.display = 'block';
@@ -337,6 +357,7 @@ function drawTimer() {
   if (isPreview || !timer.active || !timer.onDisplay) { timerOverlay.classList.remove('on'); return; }
   const diff = timer.mode === 'up' ? serverNow() - timer.target : timer.target - serverNow();
   timerOverlay.classList.add('on');
+  timerOverlay.classList.toggle('full', !!timer.full);
   timerLabel.textContent = timer.label || '';
   timerDigits.textContent = window.formatClock(Math.max(0, diff));
   timerDigits.classList.toggle('done', timer.mode === 'down' && diff <= 0);
@@ -399,3 +420,35 @@ if (!isPreviewFrame) {
     tryPlay();
   });
 }
+
+
+// ---- Live camera: the projector computer shows one of its own cameras ----
+let camStream = null; let camId = null;
+function stopCamera() {
+  if (camStream) camStream.getTracks().forEach((t) => t.stop());
+  camStream = null; camId = null;
+  stageCamera.srcObject = null; stageCamera.style.display = 'none';
+}
+function startCamera(deviceId) {
+  if (camStream && camId === (deviceId || '')) { stageCamera.style.display = 'block'; return; }
+  stopCamera();
+  navigator.mediaDevices.getUserMedia({ video: deviceId ? { deviceId: { exact: deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } } : { width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
+    .then((stream) => {
+      if (currentType !== 'camera') { stream.getTracks().forEach((t) => t.stop()); return; } // slide changed while the camera was starting
+      camStream = stream; camId = deviceId || '';
+      stageCamera.srcObject = stream; stageCamera.style.display = 'block';
+      stageCamera.play().catch(() => {});
+    })
+    .catch((e) => { stageContent.innerHTML = `<div class="cam-placeholder">📹 Camera not available<small>${escapeHtml(e.message || String(e))}</small></div>`; });
+}
+// The control room asks this screen which cameras it has.
+socket.on('camera-scan', async () => {
+  if (isPreviewFrame || !navigator.mediaDevices) return;
+  try {
+    let tmp = null;
+    if (!camStream) { tmp = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); } // permission is needed before camera names are shown
+    const list = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput').map((d, i) => ({ id: d.deviceId, label: d.label || 'Camera ' + (i + 1) }));
+    if (tmp) tmp.getTracks().forEach((t) => t.stop());
+    socket.emit('camera-devices', list);
+  } catch (e) { socket.emit('camera-devices', []); }
+});

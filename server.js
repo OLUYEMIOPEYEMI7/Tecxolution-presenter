@@ -15,6 +15,7 @@ const storage = require('./lib/storage');
 const lyricsLib = require('./lib/lyrics');
 const songMeta = require('./lib/songmeta');
 const songImport = require('./lib/songimport');
+const pco = require('./lib/planning-center');
 const offlineBible = require('./lib/bible-offline');
 const syncLib = require('./lib/sync');
 
@@ -744,8 +745,22 @@ const whoOf = (req) => sec.roleFromCookieHeader(req.headers.cookie);
 // Connected output screens (projector / stage monitor), so the operator can see
 // at a glance whether the church screen is actually connected.
 const outputs = { display: new Set(), stage: new Set() };
+const screenOverlay = {}; // name -> 'black' | 'logo' | 'clear' for an extra screen that differs from the main one
+let notesState = { title: '', text: '', size: 100 };
 let dgActive = 0; // open Deepgram sessions (safety cap)
-function outputCounts() { return { projectors: outputs.display.size, stages: outputs.stage.size }; }
+function screenName(id) { const s = io.sockets.sockets.get(id); return (s && s.data.outName) || 'main'; }
+function outputCounts() {
+  const names = {};
+  outputs.display.forEach((id) => { const n = screenName(id); names[n] = (names[n] || 0) + 1; });
+  return {
+    projectors: outputs.display.size, stages: outputs.stage.size,
+    screens: Object.keys(names).sort().map((n) => ({ name: n, count: names[n], overlay: n === 'main' ? null : (screenOverlay[n] || '') })),
+  };
+}
+function effectiveOverlay(name) { return name && name !== 'main' && screenOverlay[name] ? screenOverlay[name] : overlayMode; }
+function emitOverlay() {
+  for (const [, s] of io.sockets.sockets) s.emit('overlay-state', s.data.output === 'display' ? effectiveOverlay(s.data.outName) : overlayMode);
+}
 function emitOutputs() { io.to('controllers').to('remotes').emit('outputs', outputCounts()); }
 // Back / forward through what has been on the projector (undo a wrong slide or an accidental Clear).
 let backStack = [];
@@ -795,7 +810,7 @@ function persistState() {
 }
 async function flushState() {
   clearTimeout(persistTimer);
-  const snapshot = { liveState, previewState, tickerState, overlayMode, timerState, settingsState, history, activity: activity.slice(-100) };
+  const snapshot = { liveState, previewState, tickerState, overlayMode, timerState, settingsState, notesState, history, activity: activity.slice(-100) };
   try {
     if (pool) {
       await pool.query(
@@ -826,6 +841,7 @@ async function restoreState() {
     if (['none', 'black', 'logo', 'clear'].includes(snap.overlayMode)) overlayMode = snap.overlayMode;
     if (snap.timerState) timerState = cleanTimer(snap.timerState);
     if (snap.settingsState) settingsState = cleanSettings(snap.settingsState);
+    if (snap.notesState) notesState = { title: sec.str(snap.notesState.title, 120), text: sec.str(snap.notesState.text, 20000), size: Math.round(Math.min(200, Math.max(60, Number(snap.notesState.size) || 100))) };
     if (Array.isArray(snap.activity)) activity = snap.activity.filter((a) => a && a.text).slice(-100).map((a) => ({ at: Number(a.at) || 0, who: String(a.who || 'System').slice(0, 20), text: String(a.text).slice(0, 160) }));
     if (Array.isArray(snap.history)) history = snap.history.filter((h) => h && h.state && sec.sanitizeState(h.state)).slice(0, 15);
     console.log('Restored last live screen state.');
@@ -842,6 +858,8 @@ function cleanTimer(t) {
     target: Number.isFinite(target) ? target : 0,
     label: sec.str(t && t.label, 80),
     onDisplay: !!(t && t.onDisplay),
+    full: !!(t && t.full),           // full-screen countdown (pre-service)
+    autoStart: !!(t && t.autoStart), // put the first schedule item on screen at zero
   };
 }
 const cleanSettings = sec.cleanSettings;
@@ -979,6 +997,95 @@ app.delete('/api/voice/key', async (req, res) => {
     logAct(whoOf(req), 'Deepgram voice key removed');
     res.json({ ok: true, ...(await voiceStatus()) });
   } catch (e) { res.status(500).json({ error: 'Could not remove the key: ' + e.message }); }
+});
+
+// ---- Planning Center Services: pull a plan's order of service into the schedule ----
+// App ID + secret (a Personal Access Token) are stored ENCRYPTED and never sent back.
+const pcoPath = path.join(DATA_DIR, 'pco.json');
+let pcoCreds; // undefined = not loaded, null = none
+async function loadPco() {
+  if (pcoCreds !== undefined) return pcoCreds;
+  let enc = null;
+  try {
+    if (pool) { const { rows } = await pool.query("SELECT value FROM wp_state WHERE key = 'pco'"); enc = rows[0] && rows[0].value && rows[0].value.enc; }
+    else enc = readJsonFile(pcoPath, {}).enc;
+  } catch (e) { console.error('Could not read Planning Center settings:', e.message); }
+  let v = null;
+  try { v = enc ? JSON.parse(secretbox.decrypt(enc, boxSecret()) || 'null') : null; } catch (e) { v = null; }
+  pcoCreds = v && v.appId && v.secret ? v : null;
+  return pcoCreds;
+}
+async function savePco(v) {
+  const enc = v ? secretbox.encrypt(JSON.stringify(v), boxSecret()) : null;
+  if (pool) {
+    if (enc) await pool.query(`INSERT INTO wp_state (key, value, updated_at) VALUES ('pco', $1, now()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [JSON.stringify({ enc })]);
+    else await pool.query("DELETE FROM wp_state WHERE key = 'pco'");
+  } else if (enc) writeJsonFile(pcoPath, { enc });
+  else { try { fs.unlinkSync(pcoPath); } catch (e) {} }
+  pcoCreds = v || null;
+}
+app.get('/api/pco/status', async (req, res) => { const c = await loadPco(); res.json({ configured: !!c, appIdTail: c ? c.appId.slice(-4) : null }); });
+app.post('/api/pco/key', async (req, res) => {
+  const appId = sec.str(req.body && req.body.appId, 120).trim();
+  const secret = sec.str(req.body && req.body.secret, 200).trim();
+  if (!/^[A-Za-z0-9_-]{8,120}$/.test(appId) || !/^[A-Za-z0-9_.-]{8,200}$/.test(secret)) return res.status(400).json({ error: 'Enter the App ID and the secret exactly as Planning Center shows them.' });
+  try {
+    await pco.listPlans(appId, secret).catch((e) => { if (e.code === 'auth') throw e; });
+    await savePco({ appId, secret });
+    logAct(whoOf(req), 'Planning Center connected');
+    res.json({ ok: true, configured: true, appIdTail: appId.slice(-4) });
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.delete('/api/pco/key', async (req, res) => { await savePco(null); logAct(whoOf(req), 'Planning Center disconnected'); res.json({ ok: true, configured: false }); });
+app.get('/api/pco/plans', async (req, res) => {
+  const c = await loadPco();
+  if (!c) return res.status(400).json({ error: 'Connect Planning Center first.' });
+  try { res.json({ plans: await pco.listPlans(c.appId, c.secret) }); }
+  catch (e) { res.status(e.code === 'auth' ? 401 : 502).json({ error: e.message }); }
+});
+app.post('/api/pco/import', async (req, res) => {
+  const c = await loadPco();
+  if (!c) return res.status(400).json({ error: 'Connect Planning Center first.' });
+  const typeId = sec.str(req.body && req.body.typeId, 40); const planId = sec.str(req.body && req.body.planId, 40);
+  if (!/^\d+$/.test(typeId) || !/^\d+$/.test(planId)) return res.status(400).json({ error: 'Choose a plan' });
+  try {
+    const items = await pco.planItems(typeId, planId, c.appId, c.secret);
+    const all = await getAllSongsFull();
+    const byTitle = new Map(all.map((x) => [lyricsLib.normalizeTitle(x.title), x]));
+    const added = []; const missing = [];
+    for (const it of items) {
+      if (it.kind === 'header') continue;
+      let row;
+      if (it.kind === 'song') {
+        const hit = byTitle.get(lyricsLib.normalizeTitle(it.title));
+        if (hit) { row = { displayTitle: hit.title + (hit.artist ? ' — ' + hit.artist : ''), stateType: 'whole-song', songId: hit.id }; }
+        else { missing.push(it.title); row = { displayTitle: '♪ ' + it.title + ' (add the lyrics)', stateType: 'free-text', text: it.title, style: sec.cleanTextStyle({}) }; }
+      } else row = { displayTitle: it.title, stateType: 'free-text', text: it.title + (it.note ? '\n' + it.note : ''), style: sec.cleanTextStyle({}) };
+      const clean = cleanScheduleItem(row);
+      if (clean) { await addScheduleRow(clean); added.push(clean.displayTitle); }
+    }
+    logAct(whoOf(req), `Imported ${added.length} items from Planning Center`);
+    res.json({ added: added.length, items: added, songsMissing: missing });
+  } catch (e) { res.status(e.code === 'auth' ? 401 : 502).json({ error: e.message }); }
+});
+
+// ---- Printable run sheet for the sound / media team (Print or "Save as PDF") ----
+app.get('/schedule/print', sec.requireOperator, async (req, res) => {
+  try {
+    const rows = await loadScheduleList();
+    const h = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const kind = { song: 'Song slide', 'whole-song': 'Song', 'scripture-ref': 'Scripture', 'media-image': 'Picture', 'media-video': 'Video', 'media-deck': 'Slides', 'free-text': 'Text' };
+    const when = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    res.set('Content-Type', 'text/html; charset=utf-8').send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Order of service</title>
+<style>body{font:15px/1.4 system-ui,Arial,sans-serif;margin:32px;color:#111}h1{margin:0 0 2px;font-size:24px}.sub{color:#555;margin-bottom:18px}
+table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #ccc;padding:8px 10px;text-align:left;vertical-align:top}th{font-size:12px;text-transform:uppercase;color:#555}
+td.n{width:36px;color:#777}.k{color:#555;width:110px}.box{width:22px}button{font:inherit;padding:8px 16px;margin-bottom:16px}@media print{button{display:none}body{margin:12mm}}</style></head><body>
+<button onclick="window.print()">Print / Save as PDF</button>
+<h1>Order of service</h1><div class="sub">${h(when)} · RCCG Youth Province 9 · Peculiar Treasures</div>
+<table><thead><tr><th>#</th><th>Item</th><th>Type</th><th class="box">Done</th></tr></thead><tbody>
+${rows.length ? rows.map((r, i) => `<tr><td class="n">${i + 1}</td><td>${h(r.displayTitle)}</td><td class="k">${h(kind[r.stateType] || r.stateType)}</td><td class="box">☐</td></tr>`).join('') : '<tr><td colspan="4">The schedule is empty.</td></tr>'}
+</tbody></table></body></html>`);
+  } catch (e) { res.status(500).send('Could not build the run sheet: ' + e.message); }
 });
 
 app.get('/api/activity', (req, res) => res.json({ items: activity.slice(-100) }));
@@ -1915,17 +2022,25 @@ io.on('connection', (socket) => {
   if (socket.data.role) socket.emit('live-nav', liveNav());
   if (socket.data.role) socket.emit('history', history.map(({ title, at, state }) => ({ title, at, state })));
 
-  socket.on('hello', (role) => {
-    if (socket.data.operator && role === 'control') { socket.join('controllers'); socket.emit('outputs', outputCounts()); }
+  socket.on('hello', (role, name) => {
+    if (socket.data.operator && role === 'control') { socket.join('controllers'); socket.emit('outputs', outputCounts()); socket.emit('notes-state', notesState); }
+    if (role === 'stage') { socket.join('stages'); socket.emit('notes-state', notesState); }
     if (socket.data.role && role === 'remote') { socket.join('remotes'); socket.emit('outputs', outputCounts()); }
     if (role === 'display' || role === 'stage') {
       socket.data.output = role;
+      if (role === 'display') {
+        const n = String(name || '').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 20);
+        socket.data.outName = n || 'main';
+      }
       outputs[role].add(socket.id);
+      if (role === 'display') socket.emit('overlay-state', effectiveOverlay(socket.data.outName));
       emitOutputs();
     }
   });
   socket.on('disconnect', () => {
-    if (socket.data.output && outputs[socket.data.output].delete(socket.id)) emitOutputs();
+    if (socket.data.output && outputs[socket.data.output].delete(socket.id)) {
+      emitOutputs();
+    }
   });
   socket.on('time-sync', (ack) => { if (typeof ack === 'function') ack(Date.now()); });
 
@@ -2034,6 +2149,35 @@ io.on('connection', (socket) => {
     emitAudio();
   });
 
+  // ---- Extra screens: each named screen (e.g. ?out=foyer) can be blacked out
+  // or show the logo on its own while the main screen carries on. ----
+  socket.on('screen-overlay', guard((p) => {
+    const name = sec.str(p && p.name, 20);
+    const mode = sec.str(p && p.mode, 10);
+    if (!name || name === 'main' || !['', 'black', 'logo', 'clear'].includes(mode)) return;
+    if (mode) screenOverlay[name] = mode; else delete screenOverlay[name];
+    logAct(socket.data.role, `Screen "${name}": ${mode || 'follows the main screen'}`);
+    emitOverlay();
+    emitOutputs();
+  }, 'screen-overlay'));
+
+  // ---- Live camera: the projector computer lists / opens its own cameras ----
+  socket.on('camera-scan', guard(() => {
+    for (const id of outputs.display) { const s = io.sockets.sockets.get(id); if (s) s.emit('camera-scan'); }
+  }, 'camera-scan'));
+  socket.on('camera-devices', (list) => {
+    if (socket.data.output !== 'display' || !Array.isArray(list)) return;
+    const clean = list.slice(0, 12).map((d) => ({ id: sec.str(d && d.id, 300), label: sec.str(d && d.label, 120) })).filter((d) => d.id);
+    io.to('controllers').emit('camera-devices', { screen: socket.data.outName || 'main', devices: clean });
+  });
+
+  // ---- Sermon notes (stage monitor only — the congregation never sees them) ----
+  socket.on('notes-update', guard((p) => {
+    notesState = { title: sec.str(p && p.title, 120), text: sec.str(p && p.text, 20000), size: Math.round(Math.min(200, Math.max(60, Number(p && p.size) || 100))) };
+    io.to('stages').to('controllers').emit('notes-state', notesState);
+    persistState();
+  }, 'notes-update'));
+
   socket.on('live-back', guard(() => {
     if (!backStack.length) return;
     fwdStack.push(liveState);
@@ -2091,7 +2235,7 @@ io.on('connection', (socket) => {
     overlayMode = 'none';
     io.emit('live-state', liveState);
     emitLiveNav();
-    io.emit('overlay-state', overlayMode);
+    emitOverlay();
     persistState();
   }, 'clear'));
 
@@ -2101,7 +2245,7 @@ io.on('connection', (socket) => {
     if (!['none', 'black', 'logo', 'clear'].includes(mode)) return;
     overlayMode = mode;
     logAct(socket.data.role, mode === 'none' ? 'Showing output again' : 'Screen overlay: ' + mode);
-    io.emit('overlay-state', overlayMode);
+    emitOverlay();
     persistState();
   }, 'overlay'));
 

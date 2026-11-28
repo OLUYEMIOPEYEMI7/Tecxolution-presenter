@@ -529,7 +529,18 @@ let scriptureChunkIndex = -1;
 const SCRIPTURE_CHUNK_CHARS = 330;
 
 function buildScriptureChunks(ref, data) {
-  const single = [{ reference: data.reference, text: data.text }];
+  const second = data.second || null; // a second Bible version for the same passage
+  const rangeText2 = (from, to, multi) => {
+    if (!second) return '';
+    if (Array.isArray(second.verses) && second.verses.length && from != null) {
+      const vs = second.verses.filter((v) => v.n >= from && v.n <= to);
+      if (vs.length) return vs.map((v) => (multi ? v.n + ' ' : '') + v.text).join(' ');
+    }
+    return second.text || '';
+  };
+  const first = Array.isArray(data.verses) && data.verses.length ? data.verses[0].n : null;
+  const last = Array.isArray(data.verses) && data.verses.length ? data.verses[data.verses.length - 1].n : null;
+  const single = [{ reference: data.reference, text: data.text, text2: rangeText2(first, last, last != null && last !== first) }];
   if (!Array.isArray(data.verses) || data.verses.length < 2) return single;
   const m = ref.match(/^(.+?)\s+(\d+)\s*(?::|$)/);
   const base = m ? m[1].replace(/\s+/g, ' ').trim() + ' ' + m[2] : data.reference;
@@ -546,6 +557,7 @@ function buildScriptureChunks(ref, data) {
   return groups.map((g) => ({
     reference: `${base}:${g[0].n}${g.length > 1 ? '-' + g[g.length - 1].n : ''}`,
     text: g.map((v) => (g.length > 1 ? v.n + ' ' : '') + v.text).join(' '),
+    text2: rangeText2(g[0].n, g[g.length - 1].n, g.length > 1),
   }));
 }
 
@@ -557,12 +569,15 @@ function stageScriptureChunk() {
     reference: c.reference,
     text: c.text,
     translation: scriptureChunkTranslation,
+    text2: c.text2 || '',
+    translation2: c.text2 ? scriptureChunkTranslation2 : '',
     background: null,
     next: nextC ? [nextC.reference, nextC.text.slice(0, 140) + (nextC.text.length > 140 ? '…' : '')] : (window.scriptureNextHint || []),
     label: scriptureChunks.length > 1 ? `Part ${scriptureChunkIndex + 1} of ${scriptureChunks.length}` : '',
   });
 }
 let scriptureChunkTranslation = '';
+let scriptureChunkTranslation2 = '';
 
 function stageScriptureResult(ref, data, thenGoLive) {
   currentSongSections = []; scriptureChunks = [];
@@ -570,6 +585,7 @@ function stageScriptureResult(ref, data, thenGoLive) {
   scriptureChunks = buildScriptureChunks(ref, data);
   scriptureChunkIndex = 0;
   scriptureChunkTranslation = data.translation;
+  scriptureChunkTranslation2 = data.second ? data.second.translation || '' : '';
   stageScriptureChunk();
   window.scriptureNextHint = [];
   if (thenGoLive) goLive();
@@ -1986,6 +2002,8 @@ function timerCommon() {
   return {
     label: document.getElementById('timer-label').value.trim(),
     onDisplay: document.getElementById('timer-on-display').checked,
+    full: !!(document.getElementById('timer-full') && document.getElementById('timer-full').checked),
+    autoStart: !!(document.getElementById('timer-auto') && document.getElementById('timer-auto').checked),
   };
 }
 function startTimerAt() {
