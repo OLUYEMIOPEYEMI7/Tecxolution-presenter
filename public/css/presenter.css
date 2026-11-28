@@ -1113,3 +1113,32 @@ html[data-pos="bottom"] .stage.song .stage-overlay, html[data-pos="bottom"] .sta
 
 /* Desktop projector window: nobody should see a mouse pointer on the screen */
 html.desktop-projector, html.desktop-projector * { cursor: none !important; }
+
+/* ---- Two-language lyrics, per-song look, motion background, credit line ---- */
+.lyric-line.bi { display: flex; gap: 0.15em 1.2em; }
+.lyric-line.bi .l2 { color: var(--gold-bright); font-style: italic; font-weight: 600; font-size: 0.8em; }
+.lyric-line.bi-stack { flex-direction: column; align-items: center; margin-bottom: 0.25em; }
+.lyric-line.bi-side { flex-direction: row; justify-content: center; align-items: baseline; }
+.lyric-line.bi-side .l1, .lyric-line.bi-side .l2 { flex: 1 1 0; }
+.lyric-line.bi-side .l1 { text-align: right; }
+.lyric-line.bi-side .l2 { text-align: left; font-size: 0.85em; }
+.stage.theme-pure .lyric-line.bi .l2 { color: #8a5f00; }
+.stage-content[data-song-font="serif"] { --text-font: var(--font-display); }
+.stage-content[data-song-font="display"] { --text-font: 'Arial Black', 'Helvetica Neue', Inter, sans-serif; }
+.stage-content[data-song-font="mono"] { --text-font: 'Courier New', ui-monospace, monospace; }
+.stage-content[data-song-font="sans"] { --text-font: Inter, 'Segoe UI', system-ui, sans-serif; }
+.stage-content[data-song-caps="1"] { text-transform: uppercase; }
+.stage-content[data-song-caps="0"] { text-transform: none; }
+.stage-content[data-song-align="left"] { text-align: left; }
+.stage-content[data-song-align="center"] { text-align: center; }
+.stage-content[data-song-align="center"] .lyric-line { text-align: center; }
+.stage-content[data-song-color] .lyric-line { color: inherit; }
+.stage-bg-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
+.stage.song .stage-bg-video { display: block; }
+.stage:not(.song) .stage-bg-video { display: none !important; }
+.song-credit {
+  position: absolute; left: 4%; right: 4%; bottom: 7vh; z-index: 3;
+  text-align: center; color: rgba(255,255,255,0.78); font-size: clamp(11px, 1.15vw, 18px);
+  letter-spacing: 0.02em; text-shadow: 0 1px 4px #000;
+}
+.stage.theme-pure .song-credit { color: #6b5d3f; text-shadow: none; }

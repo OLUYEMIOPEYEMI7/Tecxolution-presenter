@@ -217,6 +217,9 @@ function selectSong(song) {
         if (window.showTab) window.showTab('slides');
         return;
       }
+      if (window.SongMeta && full.meta && full.meta.arrangement && full.meta.arrangement.length) {
+        full.sections = window.SongMeta.applyArrangement(full.sections, full.meta.arrangement); // the order the team sings it
+      }
       full.sections = rechunkSections(full.sections, linesPerSlide());
       activeSong = full;
       currentSongSections = full.sections;
@@ -267,12 +270,24 @@ function sectionToState(song, section) {
   // "next" feeds the Stage Monitor and the phone remote (what's coming up).
   const idx = song.sections.indexOf(section);
   const upcoming = idx >= 0 ? song.sections[idx + 1] : null;
+  const meta = song.meta || {};
+  const info = window.ccliInfo || {};
+  const isFirst = idx === 0;
+  const credit = isFirst && info.showCredit !== false && window.SongMeta ? window.SongMeta.creditLine(song, info.license) : '';
   return {
     type: 'song',
     label: section.label,
     pairs: section.pairs,
     finale: section.finale || null,
-    background: section.background,
+    background: section.background || meta.background || null,
+    songId: song.id || '',
+    songTitle: song.title || '',
+    ccliSongNo: meta.ccliSongNo || '',
+    copyright: meta.copyright || '',
+    credit,
+    bilingual: meta.bilingual || null,
+    look: meta.look || null,
+    motion: meta.motion || null,
     next: upcoming ? [upcoming.label + ':', ...upcoming.pairs.slice(0, 3).map((p) => p[0])] : [],
     _displayTitle: `${song.title} — ${section.label}`,
   };
@@ -1703,7 +1718,8 @@ function parseLyricsIntoSections(raw) {
       verseCount++;
       label = `VERSE ${verseCount}`;
     }
-    const pairs = lines.map((l) => [l, '']);
+    // "line || translation" puts a second language (or a response) under / beside the line
+    const pairs = lines.map((l) => { const k = l.indexOf('||'); return k >= 0 ? [l.slice(0, k).trim(), l.slice(k + 2).trim()] : [l, '']; });
     return { label, pairs, background: null };
   }).filter((s) => s.pairs.length > 0);
 }
@@ -1743,6 +1759,7 @@ function openAddSongModal() {
   document.getElementById('new-song-artist').value = '';
   document.getElementById('new-song-lyrics').value = '';
   document.getElementById('add-song-status').textContent = '';
+  if (window.resetSongMeta) window.resetSongMeta();
   renderLyricsPreview();
 }
 
@@ -1751,7 +1768,7 @@ function openAddSongModal() {
 function sectionsToLyricsText(sections) {
   return sections.map((s) => {
     const isPlainVerseLabel = /^VERSE \d+$/.test(s.label);
-    const lines = s.pairs.map((p) => p[0]).join('\n');
+    const lines = s.pairs.map((p) => (p[1] ? p[0] + ' || ' + p[1] : p[0])).join('\n');
     return isPlainVerseLabel ? lines : s.label + '\n' + lines;
   }).join('\n\n');
 }
@@ -1770,6 +1787,7 @@ function openEditSongModal(id) {
       document.getElementById('new-song-title').value = song.title || '';
       document.getElementById('new-song-artist').value = song.artist || '';
       document.getElementById('new-song-lyrics').value = sectionsToLyricsText(song.sections || []);
+      if (window.fillSongMeta) window.fillSongMeta(song.meta || {});
       document.getElementById('add-song-status').textContent = '';
       renderLyricsPreview();
     })
@@ -1806,7 +1824,7 @@ function submitNewSong() {
   fetch(url, {
     method,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ title, artist, sections }),
+    body: JSON.stringify({ title, artist, sections, meta: window.readSongMeta ? window.readSongMeta() : undefined }),
   })
     .then((r) => r.json())
     .then((data) => {

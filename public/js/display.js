@@ -125,7 +125,13 @@ function render(state) {
 
   if (state.type === 'song') {
     let html = '';
+    const bi = state.bilingual === 'stack' || state.bilingual === 'side' ? state.bilingual : '';
     (state.pairs || []).forEach(([call, response]) => {
+      if (bi && response) {
+        // Two-language lyrics: the second language sits under (stack) or beside (side) the first.
+        html += `<div class="lyric-line bi bi-${bi}"><span class="l1">${escapeHtml(call)}</span><span class="l2">${escapeHtml(response)}</span></div>`;
+        return;
+      }
       html += `<div class="lyric-line">${escapeHtml(call)}`;
       if (response) html += ` <span class="response">${escapeHtml(response)}</span>`;
       html += `</div>`;
@@ -181,11 +187,40 @@ function render(state) {
     stageLabel.textContent = '';
   }
 
+  applySongLook(state);
+
   // Soft cross-fade between slides instead of a hard cut.
   stageContent.classList.remove('fade-in');
   void stageContent.offsetWidth;
   stageContent.classList.add('fade-in');
   fitContent();
+}
+
+// A song can carry its own look (font / capitals / alignment / colour), a
+// motion background and a CCLI credit line. Always reset first so nothing
+// from one song lingers on the next slide.
+const stageBgVideo = document.getElementById('stage-bgvideo');
+const songCredit = document.getElementById('song-credit');
+function applySongLook(state) {
+  const isSong = state && state.type === 'song';
+  const lk = (isSong && state.look) || {};
+  ['songFont', 'songCaps', 'songAlign', 'songColor'].forEach((k) => delete stageContent.dataset[k]);
+  stageContent.style.color = '';
+  if (lk.fontFamily) stageContent.dataset.songFont = lk.fontFamily;
+  if (lk.caps === true || lk.caps === false) stageContent.dataset.songCaps = lk.caps ? '1' : '0';
+  if (lk.align) stageContent.dataset.songAlign = lk.align;
+  if (/^#[0-9a-f]{6}$/i.test(lk.color || '')) { stageContent.style.color = lk.color; stageContent.dataset.songColor = '1'; }
+  const motion = isSong && state.motion && /^(https?:\/\/|\/(images|api)\/)/.test(state.motion) ? state.motion : '';
+  if (motion) {
+    if (stageBgVideo.getAttribute('data-src') !== motion) { stageBgVideo.src = motion; stageBgVideo.setAttribute('data-src', motion); }
+    stageBgVideo.style.display = 'block';
+    stageBgVideo.play().catch(() => {});
+  } else if (stageBgVideo.getAttribute('data-src')) {
+    stageBgVideo.pause(); stageBgVideo.removeAttribute('src'); stageBgVideo.removeAttribute('data-src'); stageBgVideo.load();
+    stageBgVideo.style.display = 'none';
+  }
+  songCredit.textContent = isSong && state.credit ? state.credit : '';
+  songCredit.style.display = isSong && state.credit ? 'block' : 'none';
 }
 
 // Shrinks the content block (as a whole, via transform:scale so nothing

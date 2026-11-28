@@ -13,6 +13,8 @@ const secretbox = require('./lib/secretbox');
 const deepgram = require('./lib/deepgram');
 const storage = require('./lib/storage');
 const lyricsLib = require('./lib/lyrics');
+const songMeta = require('./lib/songmeta');
+const songImport = require('./lib/songimport');
 const offlineBible = require('./lib/bible-offline');
 const syncLib = require('./lib/sync');
 
@@ -30,7 +32,8 @@ const io = new Server(server, {
 
 app.use(sec.securityHeaders);
 app.use(compression());
-app.use(express.json({ limit: '512kb' }));
+const jsonSmall = express.json({ limit: '512kb' });
+app.use((req, res, next) => (req.path === '/api/songs/parse' ? next() : jsonSmall(req, res, next))); // song-file import has its own larger limit
 app.use(sec.sameOriginWrites);
 
 // Mutable data (custom songs, schedule, media metadata, saved state) lives in
@@ -120,6 +123,7 @@ async function initDb() {
     );
     ALTER TABLE wp_media ADD COLUMN IF NOT EXISTS storage_path TEXT;
     ALTER TABLE wp_custom_songs ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT now();
+    ALTER TABLE wp_custom_songs ADD COLUMN IF NOT EXISTS meta JSONB;
     CREATE TABLE IF NOT EXISTS wp_state (
       key TEXT PRIMARY KEY,
       value JSONB NOT NULL,
@@ -532,8 +536,8 @@ function slugify(title) {
 async function loadCustomSongs() {
   if (pool) {
     try {
-      const { rows } = await pool.query('SELECT id, title, artist, sections, updated_at FROM wp_custom_songs ORDER BY created_at');
-      return rows.map(({ updated_at, ...r }) => ({ ...r, updatedAt: updated_at ? new Date(updated_at).toISOString() : null }));
+      const { rows } = await pool.query('SELECT id, title, artist, sections, meta, updated_at FROM wp_custom_songs ORDER BY created_at');
+      return rows.map(({ updated_at, meta, ...r }) => ({ ...r, ...(meta ? { meta } : {}), updatedAt: updated_at ? new Date(updated_at).toISOString() : null }));
     } catch (e) {
       console.error('DB read failed for custom songs, falling back to local file:', e.message);
       // fall through to file fallback below
@@ -544,8 +548,8 @@ async function loadCustomSongs() {
 
 async function addCustomSong(song) {
   if (pool) {
-    await pool.query('INSERT INTO wp_custom_songs (id, title, artist, sections, updated_at) VALUES ($1, $2, $3, $4, COALESCE($5::timestamptz, now()))', [
-      song.id, song.title, song.artist, JSON.stringify(song.sections), song.updatedAt || null,
+    await pool.query('INSERT INTO wp_custom_songs (id, title, artist, sections, meta, updated_at) VALUES ($1, $2, $3, $4, $5, COALESCE($6::timestamptz, now()))', [
+      song.id, song.title, song.artist, JSON.stringify(song.sections), song.meta ? JSON.stringify(song.meta) : null, song.updatedAt || null,
     ]);
     return;
   }
@@ -566,11 +570,11 @@ async function deleteCustomSong(id) {
   return data.songs.length < before;
 }
 
-async function updateCustomSong(id, { title, artist, sections, updatedAt }) {
+async function updateCustomSong(id, { title, artist, sections, meta, updatedAt }) {
   if (pool) {
     const { rowCount } = await pool.query(
-      'UPDATE wp_custom_songs SET title = $2, artist = $3, sections = $4, updated_at = COALESCE($5::timestamptz, now()) WHERE id = $1',
-      [id, title, artist, JSON.stringify(sections), updatedAt || null],
+      'UPDATE wp_custom_songs SET title = $2, artist = $3, sections = $4, meta = CASE WHEN $6::boolean THEN $7::jsonb ELSE meta END, updated_at = COALESCE($5::timestamptz, now()) WHERE id = $1',
+      [id, title, artist, JSON.stringify(sections), updatedAt || null, meta !== undefined, meta ? JSON.stringify(meta) : null],
     );
     return rowCount > 0;
   }
@@ -580,6 +584,7 @@ async function updateCustomSong(id, { title, artist, sections, updatedAt }) {
   song.title = title;
   song.artist = artist;
   song.sections = sections;
+  if (meta !== undefined) { if (meta) song.meta = meta; else delete song.meta; }
   song.updatedAt = updatedAt || new Date().toISOString();
   writeJsonFile(songsPath, data);
   return true;
@@ -743,6 +748,7 @@ function titleOf(st) {
 }
 function sameLive(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
 function setLive(next) {
+  recordSongUse(next, null);
   if (liveState && liveState.type !== 'blank' && !sameLive(liveState, next)) {
     backStack.push(liveState);
     if (backStack.length > BACK_MAX) backStack.shift();
@@ -884,6 +890,7 @@ app.use(
 app.get('/display', (req, res) => res.sendFile(path.join(__dirname, 'views', 'display.html')));
 app.get('/stage', (req, res) => res.sendFile(path.join(__dirname, 'views', 'stage.html')));
 app.get('/lower', (req, res) => res.sendFile(path.join(__dirname, 'views', 'lower.html')));
+app.get('/js/songmeta.js', (req, res) => res.type('application/javascript').sendFile(path.join(__dirname, 'lib', 'songmeta.js')));
 app.get('/control', sec.requireOperator, (req, res) => res.sendFile(path.join(__dirname, 'views', 'control.html')));
 app.get('/remote', sec.requireAnyRole, (req, res) => res.sendFile(path.join(__dirname, 'views', 'remote.html')));
 app.get('/', (req, res) => res.redirect('/control'));
@@ -1021,6 +1028,8 @@ app.post('/api/songs', async (req, res) => {
     artist: sec.str(req.body.artist, 200),
     sections: clean,
   };
+  const meta0 = songMeta.cleanMeta(req.body.meta);
+  if (!songMeta.isEmptyMeta(meta0)) newSong.meta = meta0;
   try {
     await addCustomSong(newSong);
     songCache = null; // invalidate so the new song is searchable immediately
@@ -1053,13 +1062,109 @@ app.put('/api/songs/:id', async (req, res) => {
   try {
     const ts = req.body.updatedAt ? new Date(req.body.updatedAt) : null;
     const updatedAt = ts && !isNaN(ts) && ts.getTime() < Date.now() + 86400000 ? ts.toISOString() : null;
-    const updated = await updateCustomSong(req.params.id, { title, artist: sec.str(req.body.artist, 200), sections, updatedAt });
+    const metaIn = req.body.meta === undefined ? undefined : songMeta.cleanMeta(req.body.meta);
+    const meta = metaIn === undefined ? undefined : (songMeta.isEmptyMeta(metaIn) ? null : metaIn);
+    const updated = await updateCustomSong(req.params.id, { title, artist: sec.str(req.body.artist, 200), sections, meta, updatedAt });
     if (!updated) return res.status(404).json({ error: 'Song not found (hymns cannot be edited this way)' });
     songCache = null; // invalidate
     res.json({ ok: true });
   } catch (e) {
     res.status(500).json({ error: 'Could not update song: ' + e.message });
   }
+});
+
+// Reads song files exported from other worship software and returns DRAFTS
+// for the operator to review — nothing is saved here.
+app.post('/api/songs/parse', express.json({ limit: '12mb' }), async (req, res) => {
+  const files = Array.isArray(req.body && req.body.files) ? req.body.files.slice(0, 60) : [];
+  if (!files.length) return res.status(400).json({ error: 'No files' });
+  const drafts = []; const problems = [];
+  for (const f of files) {
+    const name = sec.str(f && f.name, 200) || 'song';
+    try {
+      const content = f && f.base64 ? Buffer.from(String(f.base64), 'base64') : sec.str(f && f.text, 400000);
+      const found = await songImport.parseSongFile(name, content);
+      if (!found.length) problems.push({ name, reason: 'No lyrics could be read from this file. For ProPresenter or EasyWorship, export the song as text or ChordPro first.' });
+      found.slice(0, 200).forEach((d) => drafts.push({
+        file: name, title: sec.str(d.title, 200) || name.replace(/\.[^.]+$/, ''), artist: sec.str(d.artist, 200),
+        author: sec.str(d.author, 200), copyright: sec.str(d.copyright, 300), ccliSongNo: sec.str(d.ccliSongNo, 20),
+        lyrics: sec.str(d.lyrics, 30000), arrangement: Array.isArray(d.arrangement) ? d.arrangement.slice(0, 80).map((x) => sec.str(x, 60)) : undefined,
+      }));
+    } catch (e) { problems.push({ name, reason: 'Could not read this file: ' + e.message }); }
+  }
+  res.json({ drafts: drafts.slice(0, 300), problems });
+});
+
+// ---- CCLI: licence number + a log of which songs were projected ----
+const ccliPath = path.join(DATA_DIR, 'ccli.json');
+let ccliData = null;
+async function loadCcli() {
+  if (ccliData) return ccliData;
+  let v = null;
+  try {
+    if (pool) { const { rows } = await pool.query("SELECT value FROM wp_state WHERE key = 'ccli'"); v = rows[0] && rows[0].value; }
+    else v = readJsonFile(ccliPath, null);
+  } catch (e) { console.error('Could not load CCLI data:', e.message); }
+  ccliData = { license: sec.str(v && v.license, 20).replace(/\D/g, ''), showCredit: !(v && v.showCredit === false), log: Array.isArray(v && v.log) ? v.log.slice(-3000) : [] };
+  return ccliData;
+}
+let ccliTimer = null;
+function persistCcli() {
+  clearTimeout(ccliTimer);
+  ccliTimer = setTimeout(async () => {
+    try {
+      if (pool) await pool.query(`INSERT INTO wp_state (key, value, updated_at) VALUES ('ccli', $1, now()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [JSON.stringify(ccliData)]);
+      else writeJsonFile(ccliPath, ccliData);
+    } catch (e) { console.error('Could not save CCLI data:', e.message); }
+  }, 600);
+}
+const USE_WINDOW_MS = 3 * 3600 * 1000; // the same song shown again within 3 h counts once
+function recordSongUse(st, who) {
+  if (!st || st.type !== 'song' || !st.songTitle || !ccliData) return;
+  const now = Date.now();
+  const key = st.songId || st.songTitle;
+  for (let i = ccliData.log.length - 1; i >= 0 && now - ccliData.log[i].at < USE_WINDOW_MS; i--) {
+    if (ccliData.log[i].key === key) return;
+  }
+  ccliData.log.push({ at: now, key, title: st.songTitle, ccliSongNo: st.ccliSongNo || '', copyright: st.copyright || '', by: who || '' });
+  if (ccliData.log.length > 3000) ccliData.log.splice(0, ccliData.log.length - 3000);
+  persistCcli();
+}
+const csvCell = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+function ccliSummary(month) {
+  const rows = ccliData.log.filter((r) => !month || new Date(r.at).toISOString().slice(0, 7) === month);
+  const by = new Map();
+  rows.forEach((r) => {
+    const e = by.get(r.key) || { title: r.title, ccliSongNo: r.ccliSongNo, copyright: r.copyright, count: 0, last: 0 };
+    e.count++; e.last = Math.max(e.last, r.at); if (r.ccliSongNo) e.ccliSongNo = r.ccliSongNo;
+    by.set(r.key, e);
+  });
+  return { rows, songs: [...by.values()].sort((a, b) => b.count - a.count || a.title.localeCompare(b.title)) };
+}
+app.get('/api/ccli', async (req, res) => {
+  const d = await loadCcli();
+  const month = new Date().toISOString().slice(0, 7);
+  const sum = ccliSummary(month);
+  res.json({ license: d.license, showCredit: d.showCredit, month, thisMonth: sum.rows.length, songsThisMonth: sum.songs.length });
+});
+app.put('/api/ccli', async (req, res) => {
+  const d = await loadCcli();
+  if (req.body && req.body.license !== undefined) d.license = sec.str(req.body.license, 20).replace(/\D/g, '');
+  if (req.body && req.body.showCredit !== undefined) d.showCredit = !!req.body.showCredit;
+  persistCcli();
+  logAct(whoOf(req), 'CCLI settings changed');
+  res.json({ license: d.license, showCredit: d.showCredit });
+});
+app.get('/api/ccli/report', async (req, res) => {
+  const d = await loadCcli();
+  const month = /^\d{4}-\d{2}$/.test(req.query.month || '') ? req.query.month : '';
+  const sum = ccliSummary(month);
+  const head = ['Song title', 'CCLI song number', 'Times shown', 'Last shown', 'Copyright'];
+  const lines = [['CCLI licence number', d.license || '(not set)'], ['Period', month || 'all time'], [], head,
+    ...sum.songs.map((s) => [s.title, s.ccliSongNo, s.count, new Date(s.last).toISOString().slice(0, 16).replace('T', ' '), s.copyright])];
+  res.set('Content-Type', 'text/csv; charset=utf-8');
+  res.set('Content-Disposition', `attachment; filename="song-usage-${month || 'all'}.csv"`);
+  res.send('\ufeff' + lines.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n');
 });
 
 // Bulk lyric import: paste or upload lyrics from a source the church is
@@ -1076,17 +1181,20 @@ app.post('/api/songs/import', async (req, res) => {
       const title = sec.str(it && it.title, 200).trim();
       const artist = sec.str(it && it.artist, 200).trim();
       const sections = sec.sanitizeSections(lyricsLib.parseLyrics(sec.str(it && it.lyrics, 30000)));
+      const itMeta = songMeta.cleanMeta({ arrangement: it && it.arrangement, author: it && it.author, copyright: it && it.copyright, ccliSongNo: it && it.ccliSongNo, bilingual: it && it.bilingual });
+      const metaOrUndef = songMeta.isEmptyMeta(itMeta) ? undefined : itMeta;
       if (!title) { results.push({ title: '(untitled)', result: 'skipped', reason: 'no title' }); continue; }
       if (!sections) { results.push({ title, result: 'skipped', reason: 'no lyrics found' }); continue; }
       const key = lyricsLib.normalizeTitle(title);
       const match = existing.find((x) => lyricsLib.normalizeTitle(x.title) === key);
       if (match && match.hasLyrics) { results.push({ title, result: 'skipped', reason: 'already has lyrics' }); continue; }
       if (match) {
-        await updateCustomSong(match.id, { title: match.title, artist: artist || match.artist || '', sections });
+        await updateCustomSong(match.id, { title: match.title, artist: artist || match.artist || '', sections, meta: metaOrUndef });
         match.hasLyrics = true;
         results.push({ title: match.title, result: 'updated' });
       } else {
         const song = { id: slugify(title), title, artist, sections };
+        if (metaOrUndef) song.meta = metaOrUndef;
         await addCustomSong(song);
         existing.push({ ...song, ...lyricsLib.indexSong(song) });
         results.push({ title, result: 'created' });
@@ -1987,7 +2095,8 @@ app.post('/api/restore', async (req, res) => {
       const id = sec.str(s && s.id, 200);
       if (!sections || !title || !id || existingSongs.has(id)) continue;
       const rts = s.updatedAt ? new Date(s.updatedAt) : null;
-      await addCustomSong({ id, title, artist: sec.str(s.artist, 200), sections, updatedAt: rts && !isNaN(rts) ? rts.toISOString() : null });
+      const rm = songMeta.cleanMeta(s.meta);
+      await addCustomSong({ id, title, artist: sec.str(s.artist, 200), sections, ...(songMeta.isEmptyMeta(rm) ? {} : { meta: rm }), updatedAt: rts && !isNaN(rts) ? rts.toISOString() : null });
       added.songs++;
     }
     const existingAnn = new Set((await loadAnnouncementsList()).map((a) => a.text));
@@ -2095,6 +2204,7 @@ function listen() {
 initDb()
   .catch((e) => console.error('DB init failed, continuing with file fallback:', e.message))
   .then(restoreState)
+  .then(loadCcli)
   .then(listen)
   .then(() => setTimeout(() => migrateMediaToStorage().catch((e) => console.error('Media migration error:', e.message)), 5000));
 
@@ -2104,6 +2214,7 @@ async function shutdown(signal) {
   shuttingDown = true;
   console.log(signal + ' received — saving state and shutting down.');
   try { await flushState(); } catch (e) {}
+  try { if (ccliData) { clearTimeout(ccliTimer); if (pool) await pool.query(`INSERT INTO wp_state (key, value, updated_at) VALUES ('ccli', $1, now()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [JSON.stringify(ccliData)]); else writeJsonFile(ccliPath, ccliData); } } catch (e) {}
   io.close();
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 8000).unref();

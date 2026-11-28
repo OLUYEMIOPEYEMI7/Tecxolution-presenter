@@ -318,3 +318,19 @@ body.simple-mode #tabbtn-media, body.simple-mode #tabbtn-tools { display: none; 
 .dg-state { font-size: 12px; font-weight: 600; padding: 6px 10px; border-radius: 8px; }
 .dg-state.ok { background: #12301f; color: #6ee7a0; border: 1px solid #2f9e62; }
 .dg-state.warn { background: #2c2c13; color: #f2c14e; border: 1px solid #6b5420; }
+
+/* ---- Song options, import review, CCLI box ---- */
+.song-opts { margin: 10px 0; border: 1px solid var(--line, #2a2a44); border-radius: 8px; padding: 8px 12px; }
+.song-opts > summary { cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text); }
+.song-opts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-top: 10px; font-size: 12px; color: #aaa; }
+.song-opts-grid label { display: flex; flex-direction: column; gap: 4px; }
+.song-opts label.inline { flex-direction: row; display: inline-flex; gap: 4px; align-items: center; }
+.import-drafts { margin-top: 10px; }
+.drafts-head { font-weight: 700; margin: 6px 0; color: var(--text); font-size: 13px; }
+.draft-row { display: flex; gap: 8px; align-items: center; margin: 4px 0; }
+.draft-row .form-input { flex: 1; min-width: 0; }
+.draft-row .muted { font-size: 11px; white-space: nowrap; }
+.draft-problem { color: #e0a64a; font-size: 12px; margin-top: 4px; }
+.btn-link { display: inline-block; padding: 6px 10px; border: 1px solid var(--line, #2a2a44); border-radius: 6px; font-size: 12px; color: var(--text); text-decoration: none; }
+.btn-link:hover { background: rgba(255,255,255,0.06); }
+.form-hint a { color: var(--gold, #e8b64a); }

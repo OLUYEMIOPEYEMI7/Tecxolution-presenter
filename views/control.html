@@ -337,6 +337,19 @@
           <button onclick="showAlert()">Show alert</button>
           <button class="secondary" onclick="hideAlert()">Hide</button>
         </div>
+      </div><h2>📜 Church Licence (CCLI)</h2>
+      <div class="scripture-box" id="ccli-box">
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <label style="font-size:12px;color:#aaa;">Licence number <input type="text" id="ccli-license" class="mini-input" inputmode="numeric" placeholder="e.g. 1234567" style="width:130px" /></label>
+          <button onclick="saveCcli()">Save</button>
+        </div>
+        <label style="display:flex; gap:6px; align-items:center; margin-top:8px; font-size:12px; color:#aaa;"><input type="checkbox" id="ccli-credit" checked /> Show the copyright line and CCLI numbers on a song's first slide</label>
+        <div id="ccli-stats" style="margin-top:8px; font-size:12px; color:#999;"></div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+          <a class="btn-link" id="ccli-dl-month" href="/api/ccli/report" download>Download this month's song report</a>
+          <a class="btn-link" href="/api/ccli/report" download>All time</a>
+        </div>
+        <p class="form-hint" style="margin-top:8px;">The report lists each song shown on the screen (counted once per service) so you can send it to CCLI. It is a record to help you report — please check it against your licence terms.</p>
       </div><h2>🕘 Recently Shown</h2>
       <div class="scripture-box">
         <div id="history-list"><p style="color:#666; font-size:11px; margin:0;">Whatever you take live appears here for one-click re-use (click = stage · double-click = live).</p></div>
@@ -558,6 +571,34 @@ Yes He is
 (Each blank line = a new slide. A label as the first line names that section.)"></textarea>
         </div>
 
+        <details class="song-opts" id="song-opts">
+          <summary>More song options — slide order, two languages, look, licence</summary>
+          <div class="form-row">
+            <label>Slide order <span class="label-optional">(optional)</span></label>
+            <input type="text" id="song-arr" class="form-input" placeholder="Verse 1, Chorus, Verse 2, Chorus x2, Bridge, Chorus" />
+            <p class="form-hint">The order your team sings it. Repeats are fine — <em>Chorus x2</em> shows the chorus twice. Leave empty to use the order you typed the lyrics. <a href="#" id="song-arr-fill">Fill from lyrics</a></p>
+          </div>
+          <div class="form-row">
+            <label>Two languages <span class="label-optional">(optional)</span></label>
+            <select id="song-bi" class="form-input"><option value="">Off — one language</option><option value="stack">Second language under each line</option><option value="side">Side by side</option></select>
+            <p class="form-hint">Type the second language after <strong>||</strong> on the same line: <code>Mo yin Oluwa || I praise the Lord</code></p>
+          </div>
+          <div class="song-opts-grid">
+            <label>Font <select id="song-font" class="form-input"><option value="">Default</option><option value="sans">Clean</option><option value="serif">Classic</option><option value="display">Bold</option><option value="mono">Typewriter</option></select></label>
+            <label>Capitals <select id="song-caps" class="form-input"><option value="">Default</option><option value="1">ALL CAPITALS</option><option value="0">Normal</option></select></label>
+            <label>Alignment <select id="song-align" class="form-input"><option value="">Default</option><option value="center">Centre</option><option value="left">Left</option></select></label>
+            <label>Text colour <span><input type="color" id="song-color" value="#ffffff" /> <label class="inline"><input type="checkbox" id="song-color-on" /> use</label></span></label>
+            <label>Background picture <select id="song-bg" class="form-input"><option value="">Default</option></select></label>
+            <label>Moving background <select id="song-motion" class="form-input"><option value="">None</option></select></label>
+          </div>
+          <div class="song-opts-grid">
+            <label>Author / writer <input type="text" id="song-author" class="form-input" placeholder="e.g. Dunsin Oyekan" /></label>
+            <label>CCLI song number <input type="text" id="song-ccli" class="form-input" inputmode="numeric" placeholder="e.g. 7181650" /></label>
+            <label style="grid-column:1/-1">Copyright line <input type="text" id="song-copy" class="form-input" placeholder="© 2019 Example Music (admin. by …)" /></label>
+          </div>
+          <p class="form-hint">The copyright line and CCLI numbers appear small at the bottom of the song's first slide.</p>
+        </details>
+
         <div class="lyrics-preview" id="lyrics-preview">
           <span class="lyrics-preview-empty">Start typing above — a live preview of your slides appears here.</span>
         </div>
@@ -590,6 +631,13 @@ Chorus
 
 ### Another Song | Artist
 …</pre>
+        <div class="form-row import-pro">
+          <label>Import from other worship software <span class="label-optional">(you check each song before it is saved)</span></label>
+          <input type="file" id="import-pro-files" multiple accept=".cho,.crd,.chopro,.chordpro,.xml,.usr,.docx,.txt,.opensong,.osz" style="font-size:12px;color:#999;" />
+          <p class="form-hint">Reads <strong>ChordPro</strong> (.cho .chopro), <strong>OpenSong</strong>, <strong>OpenLP</strong> (.xml), <strong>CCLI SongSelect</strong> (.usr or the .txt lyric sheet) and <strong>Word</strong> (.docx) lyric files.
+            EasyWorship and ProPresenter keep songs in private formats — export them as text or ChordPro from that program first.</p>
+          <div id="import-drafts" class="import-drafts"></div>
+        </div>
         <div class="form-row"><label>Or choose .txt files <span class="label-optional">(one song per file; “Artist - Title.txt” names are understood)</span></label>
           <input type="file" id="import-files" accept=".txt,text/plain" multiple style="font-size:12px;color:#999;" /></div>
         <textarea id="import-text" class="form-textarea" rows="12" placeholder="### Title | Artist&#10;lyrics…"></textarea>
@@ -641,9 +689,11 @@ Chorus
   <script src="/js/bible-structure.js"></script>
   <script src="/js/voice-detect.js"></script>
   <script src="/js/common.js"></script>
+  <script src="/js/songmeta.js"></script>
   <script src="/js/control.js"></script>
   <script src="/js/control-ux.js"></script>
   <script src="/js/control-ops.js"></script>
+  <script src="/js/control-songs.js"></script>
   <script src="/js/scripture-nav.js"></script>
   <script src="/js/desktop-ui.js"></script>
 </body>
