@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Worship Presenter — Media Team Manual</title>
+<style>
+@page { size: A4; margin: 18mm 16mm 18mm 16mm; } @page :first { margin: 0; }
+:root { --navy:#14123a; --gold:#b8861b; --goldl:#f3e3b5; --ink:#1d1d2b; --mut:#5b5b70; --line:#dcdce6; --red:#c81e4a; }
+* { box-sizing: border-box; }
+body { font: 10.2pt/1.42 "Inter","Segoe UI",Arial,sans-serif; color: var(--ink); margin: 0; }
+h1,h2,h3 { font-family: Georgia,"Times New Roman",serif; color: var(--navy); line-height: 1.2; }
+h1 { font-size: 24pt; margin: 0 0 6pt; } h2 { font-size: 17pt; margin: 0 0 8pt; padding-bottom: 5pt; border-bottom: 2.5px solid var(--gold); page-break-after: avoid; }
+h3 { font-size: 12.5pt; margin: 14pt 0 4pt; page-break-after: avoid; }
+p { margin: 0 0 7pt; } ul,ol { margin: 0 0 8pt 0; padding-left: 18pt; } li { margin-bottom: 3pt; }
+.cover { height: 297mm; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; background: linear-gradient(160deg,#14123a,#2a1f5c 60%,#4a3410); color: #fff; margin: 0; padding: 20mm; page-break-after: always; }
+.cover h1 { color: #f3cb6e; font-size: 34pt; } .cover .sub { font-size: 15pt; margin-bottom: 26pt; color: #fff; } .cover .for { font-size: 12pt; color: #e8dfc4; letter-spacing: .5pt; } .cover .ver { margin-top: 40pt; font-size: 10pt; color: #b9b3d6; }
+.cover .logos { font-size: 11pt; letter-spacing: 3pt; text-transform: uppercase; color: #f3cb6e; margin-bottom: 26pt; }
+.toc { page-break-after: always; } .toc ol { font-size: 12pt; line-height: 1.9; }
+section { page-break-before: always; } section.first { page-break-before: auto; }
+img.shot { width: 80%; margin-left:auto; margin-right:auto; border: 1px solid var(--line); border-radius: 6px; margin: 4pt 0 6pt; display: block; }
+img.shot.half { width: 60%; margin-left: auto; margin-right: auto; } img.phone { width: 34%; }
+.cap { font-size: 9pt; color: var(--mut); margin: 0 0 9pt; text-align: center; }
+.box { border-left: 4px solid var(--gold); background: #fbf6e6; padding: 7pt 10pt; margin: 8pt 0; border-radius: 0 6px 6px 0; page-break-inside: avoid; }
+.box.warn { border-color: var(--red); background: #fdecef; } .box.tip { border-color: #2a8f5a; background: #eaf7ef; }
+.box b.t { display: block; margin-bottom: 2pt; }
+table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; page-break-inside: auto; } tr { page-break-inside: avoid; }
+th,td { border: 1px solid var(--line); padding: 4pt 6pt; text-align: left; vertical-align: top; font-size: 10pt; } th { background: #f1eef9; color: var(--navy); }
+kbd { font: 600 9pt "Consolas","Courier New",monospace; background: #f2f2f7; border: 1px solid #c6c6d4; border-bottom-width: 2px; border-radius: 4px; padding: 0 4pt; white-space: nowrap; }
+.num { display: inline-block; width: 15pt; height: 15pt; line-height: 15pt; text-align: center; border-radius: 50%; background: var(--red); color: #fff; font-weight: 700; font-size: 9pt; }
+.steps li::marker { font-weight: 700; color: var(--gold); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12pt; } .three { display:grid; grid-template-columns: repeat(3,1fr); gap: 10pt; }
+.card { border: 1px solid var(--line); border-radius: 8px; padding: 8pt 10pt; page-break-inside: avoid; } .card h3 { margin-top: 0; }
+.check li { list-style: none; margin-left: -16pt; } .check li::before { content: "☐  "; }
+.small { font-size: 9pt; color: var(--mut); }
+</style></head><body>
+
+<div class="cover">
+  <div class="logos">RCCG · Youth Province 9 · Peculiar Treasures</div>
+  <h1>Worship Presenter</h1>
+  <div class="sub">Media Team Onboarding Manual</div>
+  <div class="for">How to run songs, scriptures, announcements<br>and the church screen with confidence</div>
+  <div class="ver">Version 1.0.10 · November 2026</div>
+</div>
+
+<div class="toc"><h2>Contents</h2>
+<ol>
+<li>Welcome — what the system is</li>
+<li>Before every service (setup checklist)</li>
+<li>A tour of the control room</li>
+<li>Running the service: Preview, Go Live and the safety keys</li>
+<li>Songs and hymns</li>
+<li>Scripture</li>
+<li>The schedule (order of service)</li>
+<li>Pictures, videos, PowerPoint, music and camera</li>
+<li>Text, announcements and the ticker</li>
+<li>Display settings, timer, alerts and extra screens</li>
+<li>Stage monitor, phone remote and livestream captions</li>
+<li>Voice Detect</li>
+<li>Keyboard shortcuts</li>
+<li>When something goes wrong</li>
+<li>Good habits, backups and who to ask</li>
+</ol>
+<div class="box tip"><b class="t">Tip</b>Press <kbd>?</kbd> anywhere in the control room to see the shortcut list, and <kbd>Ctrl</kbd>+<kbd>K</kbd> to search for a song, a scripture or any action.</div>
+</div>
+
+<section class="first"><h2>1. Welcome — what the system is</h2>
+<p>Worship Presenter is the church's own presentation system. It puts song lyrics, scriptures, announcements, pictures and videos on the church screen, while you control everything from a computer (or a phone). It is made up of a few simple "screens":</p>
+<table>
+<tr><th style="width:26%">Screen</th><th>What it is</th><th style="width:30%">Who sees it</th></tr>
+<tr><td><b>Control room</b></td><td>Where you work. You choose slides, check them in Preview and press <b>Go Live</b>.</td><td>The media team only</td></tr>
+<tr><td><b>Projector</b></td><td>The picture on the church screen (full screen, no buttons).</td><td>The congregation</td></tr>
+<tr><td><b>Stage monitor</b></td><td>A screen for the worship team and the preacher: current words, what is coming next, a clock, the timer and the sermon notes.</td><td>The platform</td></tr>
+<tr><td><b>Phone remote</b></td><td>A simple page for a phone: Next, Previous, Go Live, Black, alerts. It cannot edit or delete anything.</td><td>A volunteer with the remote password</td></tr>
+<tr><td><b>Livestream captions</b></td><td>A see-through caption bar for OBS / vMix when the service is streamed.</td><td>Online viewers</td></tr>
+</table>
+<h3>Two ways to use it</h3>
+<div class="two">
+<div class="card"><h3>Windows desktop app (recommended)</h3><p>Install once on the church PC. It signs itself in, opens the slides on the projector automatically, <b>works without internet</b>, keeps everything on the PC and updates itself. Click the <b>Worship Presenter</b> icon to start.</p></div>
+<div class="card"><h3>In a web browser</h3><p>Go to the church's online address (your administrator will give you the link and the operator password) and sign in. Use Chrome or Edge. Needs internet.</p></div>
+</div>
+<div class="box"><b class="t">The golden rule</b>Everything you do is first shown in <b>Preview</b> (only you see it). Nothing reaches the church screen until you press <b>GO LIVE</b>. Take your time — Preview is your safety net.</div>
+</section>
+
+<section><h2>2. Before every service — setup checklist</h2>
+<p>Do this 20–30 minutes before the service starts.</p>
+<ul class="check">
+<li>Switch on the PC, projector and sound. Connect the projector as a <b>second screen</b> (extend, not duplicate).</li>
+<li>Open <b>Worship Presenter</b> (desktop app) or sign in to the web address.</li>
+<li>Click <b>Open Projector ⧉</b> (top right). Put the new window on the projector screen and click <b>Fullscreen</b> if it asks. In the desktop app this opens by itself.</li>
+<li>Look at the green chip at the top: <b>🖥 Projector ✓</b> means the church screen is connected. If you see <b>⚠ No projector</b>, the screen is not connected — click Open Projector again.</li>
+<li>Check the schedule (Schedule tab): is today's order of service there? If not, build it or load a saved template (see section 7).</li>
+<li>Click through the first few slides of the first song and press <b>Go Live</b> to confirm you can see it on the church screen, then press <kbd>B</kbd> to black out (or <b>Clear all</b>).</li>
+<li>Test sound if you will play music or videos (Tools ▸ Music).</li>
+<li>Open the <b>stage monitor</b> on the platform screen if it is used (⋯ menu ▸ Stage monitor).</li>
+<li>Optional: press <b>🔓 Lock</b> once everything is ready (see section 3).</li>
+</ul>
+<img class="shot half" src="manual-shots/menu.jpg"><p class="cap">The ⋯ menu (top right): Stage monitor, Phone remote, Livestream lower-third, Simple mode, Quick start guide, Import lyrics, Backups and Keyboard shortcuts.</p>
+<div class="box warn"><b class="t">Do not</b>close the projector window during the service, and do not drag it back to the main monitor. If the screen ever shows a normal window with borders, press <kbd>F11</kbd> in that window or click <b>Click to go Fullscreen</b>.</div>
+</section>
+
+<section><h2>3. A tour of the control room</h2>
+<img class="shot" src="manual-shots/overview.jpg" style="width:70%"><p class="cap">The control room. The red numbers are explained below.</p>
+<table>
+<tr><th style="width:6%">#</th><th style="width:24%">Part</th><th>What it does</th></tr>
+<tr><td><span class="num">1</span></td><td>Projector chip</td><td>Green <b>Projector ✓</b> = the church screen is connected. Orange <b>No projector</b> = nothing is showing on the church screen.</td></tr>
+<tr><td><span class="num">2</span></td><td>Search bar</td><td>Type to find any song, scripture or action. <kbd>Ctrl</kbd>+<kbd>K</kbd> or <kbd>/</kbd>. <kbd>Enter</kbd> stages it; <kbd>Shift</kbd>+<kbd>Enter</kbd> goes live.</td></tr>
+<tr><td><span class="num">3</span></td><td>Songs &amp; Hymns</td><td>All songs. Filter by <b>All, ★ favourites, My Songs, Classic Hymns, RCCG Hymnal</b>. Search by title, hymn number or any words from the lyrics. <b>+ Sched</b> adds a song to the schedule.</td></tr>
+<tr><td><span class="num">4</span></td><td>Workspace tabs</td><td><b>Slides · Schedule · Scripture · Media · Text &amp; Ticker · Tools</b>.</td></tr>
+<tr><td><span class="num">5</span></td><td>Slide cards</td><td>The slides of the selected song. <b>Click</b> = put in Preview. <b>Double-click</b> = send straight to the church screen. The red <b>LIVE</b> frame shows what the audience sees now; the gold frame is what is in Preview.</td></tr>
+<tr><td><span class="num">6</span></td><td>Live bar</td><td>Shows what is on screen and for how long. Buttons: <b>Back / Forward</b> (undo / redo), <b>✎ Edit text</b>, <b>Black</b>, <b>Logo</b>, <b>Clear text</b>, <b>Clear all</b>.</td></tr>
+<tr><td><span class="num">7</span></td><td>Preview &amp; Live</td><td><b>Preview</b> (top) is what you have staged; <b>Live</b> (bottom) is what the congregation sees. <b>▶ GO LIVE</b> sends Preview to Live. The arrows move to the previous / next slide.</td></tr>
+</table>
+<h3>Other buttons in the top bar</h3>
+<ul>
+<li><b>🔓 Lock</b> — <i>Service mode</i>. Locks settings, media, templates and editing so nothing is changed by accident while you are live. Slides, Go Live, Back, Black, Clear, timer, alerts and Voice Detect still work. Click again to unlock.</li>
+<li><b>connected</b> — the link to the server. If it says "reconnecting…", check the network; the screen keeps showing the last slide.</li>
+<li><b>Simple mode</b> (⋯ menu) — hides the advanced tools for new volunteers.</li>
+</ul>
+</section>
+
+<section><h2>4. Running the service</h2>
+<h3>The basic rhythm</h3>
+<ol class="steps">
+<li><b>Choose</b> the item — a song, a scripture, a picture, a text.</li>
+<li><b>Stage</b> it: single-click a slide. It appears in <b>Preview</b>. Check the words and spelling.</li>
+<li><b>Go Live</b>: press <b>▶ GO LIVE</b>, or <kbd>Enter</kbd> / <kbd>Space</kbd>. Or double-click a slide to do steps 2 and 3 together.</li>
+<li><b>Move on</b> with <kbd>→</kbd> (next) and <kbd>←</kbd> (previous). At the end of a song the arrow continues into the next item of the schedule.</li>
+</ol>
+<div class="box tip"><b class="t">Stay one slide ahead</b>Stage the next slide while the current one is still Live. When the congregation is ready, press Go Live.</div>
+<h3>The safety keys — learn these first</h3>
+<table>
+<tr><th style="width:22%">Button / key</th><th>What happens</th></tr>
+<tr><td><b>Black</b> <kbd>B</kbd></td><td>Screen goes completely black. The slide is <b>kept</b> underneath. Press again to bring it back. Use during prayer, the sermon or any quiet moment.</td></tr>
+<tr><td><b>Logo</b> <kbd>L</kbd></td><td>Shows the church logo screen. Press again to return.</td></tr>
+<tr><td><b>Clear text</b> <kbd>C</kbd></td><td>Hides the words but keeps the background picture/video.</td></tr>
+<tr><td><b>Clear all</b> <kbd>Esc</kbd></td><td>Empties the screen completely (the slide is removed).</td></tr>
+<tr><td><b>↩ Back</b> <kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>Puts the <b>previous slide back on screen</b> — the undo for a wrong slide or an accidental Clear. <b>↪</b> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>) goes forward again. It remembers the last 25 slides.</td></tr>
+<tr><td><b>✎ Edit text</b> <kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>Fix a typo on the screen <i>right now</i>: change the words, press <b>Update screen</b>. Works for songs, scriptures and typed text. (It only changes what is showing; to correct the song for next time use Edit song.)</td></tr>
+</table>
+<div class="box warn"><b class="t">Wrong slide went live?</b>Don't panic. Press <kbd>B</kbd> to black the screen, or <b>↩ Back</b> to return to the previous slide. Then stage the right one and Go Live.</div>
+</section>
+
+<section><h2>5. Songs and hymns</h2>
+<h3>Finding and showing a song</h3>
+<ol class="steps">
+<li>Type in the song search box: the title, the hymn number, or any words you remember from the lyrics ("blessed", "name of the Lord"). The best matches come first, with the matching line shown.</li>
+<li>Click the song. Its slides appear on the <b>Slides</b> tab (verses, chorus, bridge…).</li>
+<li>Click a slide to stage, double-click to go live, then use <kbd>→</kbd> through the song.</li>
+</ol>
+<p>The system holds the <b>RCCG Hymnal (826 hymns)</b>, classic hymns and your own songs, and works offline. Tap the ★ on a song to pin it to your favourites.</p>
+<div class="box"><b class="t">Too many lines on a slide?</b>On the Tools tab, <b>Lines per slide</b> (2, 3 or 4) re-splits long verses so the words stay big and readable. Text always shrinks to fit the screen automatically.</div>
+<h3>Adding your own song</h3>
+<p>Click <b>＋ Add Your Own Song</b>. Enter the title, then paste or type the lyrics.</p>
+<ul>
+<li><b>A blank line starts a new slide.</b></li>
+<li>Put a label on the first line of a section: <i>Verse 2, Chorus, Bridge, Vamp, Intro, Outro, Pre-Chorus, Refrain, Tag</i>. Without a label it is numbered Verse 1, 2, 3…</li>
+<li>A preview of your slides appears underneath as you type.</li>
+<li>Use <b>Edit</b> on a song later to correct or complete it (for example, to add lyrics to a title-only song).</li>
+</ul>
+<img class="shot" src="manual-shots/song-editor.jpg"><p class="cap">The song editor. Two languages are typed on one line with ||.</p>
+<h3>More song options (slide order, two languages, look, licence)</h3>
+<p>Open <b>More song options</b> at the bottom of the song editor:</p>
+<table>
+<tr><th style="width:24%">Option</th><th>How to use it</th></tr>
+<tr><td><b>Slide order</b></td><td>The order your team actually sings it, e.g. <i>Verse 1, Chorus, Verse 2, Chorus x2, Bridge, Chorus</i>. The slide list then follows that order — a repeated chorus is its own slide. <i>Fill from lyrics</i> writes the starting list for you.</td></tr>
+<tr><td><b>Two languages</b></td><td>On each line type the second language after <b>||</b>: <i>Mo yin Oluwa || I praise the Lord</i>. Choose <b>under each line</b> or <b>side by side</b>.</td></tr>
+<tr><td><b>Font, capitals, alignment, colour</b></td><td>A look for this song only.</td></tr>
+<tr><td><b>Background picture / Moving background</b></td><td>Choose a picture or a looping video from the media library for this song.</td></tr>
+<tr><td><b>Author, CCLI number, Copyright line</b></td><td>These appear small at the bottom of the song's <b>first slide</b> together with the church's CCLI licence number.</td></tr>
+</table>
+<img class="shot half" src="manual-shots/song-options.jpg">
+<h3>Importing songs</h3>
+<p><b>⋯ ▸ Import lyrics…</b> lets you paste many songs at once (<code>### Title | Artist</code> then the lyrics) or read files from other programs: <b>ChordPro, OpenSong, OpenLP, CCLI SongSelect (.usr / .txt) and Word (.docx)</b>. Every song appears as a draft — tick the ones to keep, correct the titles, then <b>Save selected songs</b>. Songs that already have lyrics are never overwritten. (EasyWorship and ProPresenter files cannot be read directly; export them as text first.)</p>
+<h3>CCLI report</h3>
+<p><b>Tools ▸ Church Licence (CCLI)</b>: enter the licence number once. The system keeps a record of every song shown (the same song within three hours counts once). Download the month's report as a spreadsheet when the church reports to CCLI.</p>
+</section>
+
+<section><h2>6. Scripture</h2>
+<img class="shot" src="manual-shots/scripture.jpg"><p class="cap">Scripture tab: Psalm 23:1-4 staged in Preview.</p>
+<h3>Showing a verse</h3>
+<ol class="steps">
+<li>Open the <b>Scripture</b> tab.</li>
+<li>Type a reference — <i>John 3:16</i>, <i>Ps 23</i>, <i>1 Cor 13:4-8</i> — or start typing a book name and pick it, then a chapter, then a verse from the grids.</li>
+<li>Press <kbd>Enter</kbd> to stage it. Press <kbd>Enter</kbd> again (or GO LIVE) to put it on the screen.</li>
+</ol>
+<ul>
+<li><b>Verse ranges and whole chapters</b> are split into readable slides ("Part 1 of 3"); move with <kbd>←</kbd> <kbd>→</kbd>.</li>
+<li><kbd>[</kbd> <kbd>]</kbd> go to the previous / next <b>verse</b>; <kbd>{</kbd> <kbd>}</kbd> to the previous / next <b>chapter</b>.</li>
+<li>In the chapter view: click a verse to stage, double-click for live, <kbd>Shift</kbd>+click for a range.</li>
+</ul>
+<h3>Bible versions</h3>
+<p>Choose the version under the reference box. <b>KJV and WEB work offline</b>. Others (NIV, NLT, AMP, MSG, ASV…) need internet. Use <b>Second version</b> to show two versions together on one slide (for example KJV with another translation).</p>
+<div class="box tip"><b class="t">Voice Detect</b>When the preacher says "turn to John chapter 3 verse 16", Voice Detect can find and project it for you. See section 12.</div>
+</section>
+
+<section><h2>7. The schedule (order of service)</h2>
+<img class="shot" src="manual-shots/schedule.jpg"><p class="cap">The Schedule tab with an order of service.</p>
+<h3>Building it</h3>
+<ul>
+<li>Press <b>+ Sched</b> on a song or slide, <b>+ Schedule</b> under Scripture, Free Text and Media to add items in order. Drag to reorder; the × removes an item.</li>
+<li>Click a schedule item to stage it; double-click to go live. Songs open with all their slides ready.</li>
+<li>With the arrow keys, the end of one item continues into the next.</li>
+</ul>
+<h3>Service templates</h3>
+<p>Save the whole order of service with a name — e.g. <i>Sunday 1st service</i> — and load it any week. When loading, choose <b>Replace</b> the schedule or <b>Add to the end</b>.</p>
+<h3>Run sheet for the team</h3>
+<p><b>🖨 Print run sheet / PDF</b> opens a clean one-page order of service with tick boxes — print it or save it as a PDF for the sound and media team.</p>
+<h3>Planning Center (optional)</h3>
+<p>If the church plans services in Planning Center: <b>Tools ▸ Planning Center</b>, paste the Application ID and Secret from your administrator, choose an upcoming plan and press <b>Add plan to schedule</b>. Songs are matched to the library by title; songs not found are listed so you can add their lyrics.</p>
+</section>
+
+<section><h2>8. Pictures, videos, PowerPoint, music and camera</h2>
+<img class="shot" src="manual-shots/media.jpg" style="width:62%"><p class="cap">The Media tab.</p>
+<h3>Pictures</h3>
+<p>Media tab ▸ <b>Image</b>: choose a file (up to 15 MB) and <b>Upload</b>. Click it to stage. The <b>picture settings</b> work live on the church screen:</p>
+<ul>
+<li><b>Image fit</b>: <i>Fit to screen</i> (whole picture), <i>Fill screen</i> (crops the edges), <i>Stretch</i>, or <i>Original size</i>.</li>
+<li><b>Behind the picture</b>: black, blurred copy, grey or white. <b>Rotate</b>, <b>Zoom</b> and <b>Move</b> let you enlarge or reposition. <b>Reset image view</b> returns to normal.</li>
+</ul>
+<h3>Videos</h3>
+<p>Upload an MP4/WebM clip (up to 40 MB) or paste a link (YouTube, Vimeo or a direct .mp4). Long videos work best as a link.</p>
+<h3>PowerPoint</h3>
+<p>Upload a .pptx: every slide becomes a picture you click through like song slides. If a deck will not convert, in PowerPoint use <b>File ▸ Export ▸ PNG</b> and add the pictures as a deck under <b>Slide images</b>.</p>
+<h3>Music (before and after service)</h3>
+<p><b>Tools ▸ Music</b>: upload MP3 / M4A / OGG / WAV tracks (up to 25 MB each). Use ⏮ ▶ ⏭, the volume slider and <b>Fade out</b>. Tick <b>Fade music out when I put a song or scripture on screen</b> so the music ends smoothly when worship begins. The sound comes out of the projector computer's speakers.</p>
+<h3>Live camera</h3>
+<p>Plug a camera into the projector computer. <b>Tools ▸ Live Camera ▸ Find cameras</b>, choose it, then <b>Show on screen</b> (or Preview first). Moving to another slide switches the camera off. Allow camera access the first time it asks.</p>
+<h3>Automatic slideshow</h3>
+<p>At the top of the Slides tab, <b>Auto-advance every [8] s</b> moves through the slides on its own — handy for announcement slides before service. Tick <b>repeat</b> to loop. Keep the control room page open while it runs.</p>
+</section>
+
+<section><h2>9. Text, announcements and the ticker</h2>
+<img class="shot" src="manual-shots/text.jpg"><p class="cap">Text &amp; Ticker tab.</p>
+<h3>Free Text</h3>
+<p>Type anything — "Welcome to church", "Please silence your phones" — and show it. Choose the <b>size, colour, alignment and bold</b>; changes show live on the church screen. Buttons: <b>Stage in Preview</b> (double-click = live), <b>+ Schedule</b>, <b>+ Save</b> (keeps it for next time).</p>
+<h3>Announcements / ticker</h3>
+<p>A message that scrolls along the bottom of the screen under whatever is projected — perfect for an account number or next week's programme. Choose size, text colour, bar colour and speed (or tick off Scroll for a fixed bar). Press <b>Start</b> to show it and <b>Stop</b> to remove it.</p>
+</section>
+
+<section><h2>10. Display settings, timer, alerts and extra screens</h2>
+<img class="shot" src="manual-shots/tools-top.jpg"><p class="cap">The Tools tab.</p>
+<h3>Display &amp; Typography</h3>
+<table>
+<tr><td style="width:26%"><b>Text size, line spacing</b></td><td>Make all words bigger or smaller instantly.</td></tr>
+<tr><td><b>Font, alignment, position</b></td><td>Modern, classic, bold or typewriter; centred or left; middle of the screen or lower third.</td></tr>
+<tr><td><b>Text shadow, ALL CAPS</b></td><td>Improve readability on bright backgrounds.</td></tr>
+<tr><td><b>Slide change</b></td><td>Fade, Slide in, Zoom in or Instant, with a speed slider.</td></tr>
+</table>
+<h3>Timer and alerts</h3>
+<img class="shot" src="manual-shots/tools-timer.jpg">
+<ul>
+<li><b>Count down to time</b> (e.g. 9:00) or <b>Count down</b> a number of minutes. <b>Stopwatch</b> counts up. Tick <b>Take over projector screen</b> to show it to the congregation; leave it off to show it on the stage monitor only.</li>
+<li>Pre-service countdown: tick <b>Branded full-screen look</b> and <b>Put the first schedule item on screen at zero</b> so the service starts itself (keep the control room open).</li>
+<li><b>Alerts</b>: type a message (e.g. <i>Parent of Tolu — please see the nursery</i>), choose how many seconds and press <b>Show alert</b>. It appears as a banner on top of the slide and disappears by itself.</li>
+</ul>
+<h3>Screens (extra outputs)</h3>
+<p><b>Tools ▸ Screens ▸ Open another screen</b> opens a named output (e.g. <i>foyer</i> or <i>choir</i>) for another TV. Each extra screen can be set to <b>Black</b>, <b>Logo</b> or <b>Show</b> on its own while the main screen carries on.</p>
+<h3>Sermon notes</h3>
+<p><b>Tools ▸ Sermon Notes</b>: type the preacher's points. They appear on the <b>stage monitor only</b> and never on the church screen.</p>
+<h3>Recently shown</h3>
+<p>Every slide you take live is remembered here — click to stage, double-click to show it again.</p>
+</section>
+
+<section><h2>11. Stage monitor, phone remote and livestream captions</h2>
+<div class="two"><div>
+<h3>Stage monitor</h3>
+<p>Open it from <b>⋯ ▸ Stage monitor</b> (or <i>/stage</i>) on the platform screen. It shows the current words, the next slide, the clock, the timer, alerts and the sermon notes. It goes black when you press Black.</p>
+<img class="shot" src="manual-shots/stage.jpg"><p class="cap">Stage monitor with sermon notes.</p></div>
+<div><h3>Phone remote</h3>
+<p>Open <b>⋯ ▸ Phone remote</b> (or <i>/remote</i>) on a phone connected to the same network and sign in with the <b>remote password</b>. It has Previous / Next, Go Live, Black, Logo, Clear, Back and alerts, plus the schedule. It cannot edit or delete.</p>
+<img class="shot phone" src="manual-shots/remote.jpg" style="width:55%"><p class="cap">Phone remote.</p></div></div>
+<h3>Livestream captions</h3>
+<p><b>⋯ ▸ Livestream lower-third</b> gives a see-through caption page. In OBS or vMix add it as a <b>Browser Source</b> (use the same address) and the words appear over the video.</p>
+</section>
+
+<section><h2>12. Voice Detect</h2>
+<p>Voice Detect listens to the preacher's microphone and, when a scripture is spoken ("Genesis chapter one verse one"), finds it and shows it on the screen.</p>
+<ol class="steps">
+<li>Tools ▸ <b>Voice Detect</b>. Make sure the voice engine is ready — it says <i>Deepgram key saved</i>. (The administrator enters the key once.)</li>
+<li>Choose the accent (English — Nigeria is the default) and press <b>Start Listening</b>.</li>
+<li>With <b>Auto-project</b> on, the verse goes straight to the screen. Switch it off to see a suggestion first and press <b>Project This</b>.</li>
+<li>Press <b>Stop listening</b> when finished. It also stops by itself after 10 quiet minutes to save credit.</li>
+</ol>
+<div class="box warn"><b class="t">Always keep a hand ready</b>Voice Detect is a helper, not a replacement for you. If it picks the wrong verse, press <kbd>B</kbd> or <b>↩ Back</b> and stage the right one. It needs a stable internet connection.</div>
+</section>
+
+<section><h2>13. Keyboard shortcuts</h2>
+<table>
+<tr><th style="width:30%">Key</th><th>Action</th></tr>
+<tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Previous / next slide (continues into the next schedule item)</td></tr>
+<tr><td><kbd>1</kbd>–<kbd>9</kbd></td><td>Stage slide number 1–9</td></tr>
+<tr><td><kbd>Enter</kbd> / <kbd>Space</kbd></td><td>Go Live with the staged slide</td></tr>
+<tr><td><kbd>B</kbd></td><td>Black screen (press again to restore)</td></tr>
+<tr><td><kbd>L</kbd></td><td>Logo screen</td></tr>
+<tr><td><kbd>C</kbd></td><td>Clear text, keep background</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Clear everything</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></td><td>Back to the previous live slide / forward again</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>Edit the text that is on screen</td></tr>
+<tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>Previous / next scripture verse</td></tr>
+<tr><td><kbd>{</kbd> <kbd>}</kbd></td><td>Previous / next scripture chapter</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd> or <kbd>/</kbd></td><td>Search songs, scripture and actions</td></tr>
+<tr><td><kbd>?</kbd></td><td>Show this list in the control room</td></tr>
+</table>
+<p class="small">Shortcuts are ignored while you are typing in a box, so typing a "b" in a song title will not black the screen.</p>
+</section>
+
+<section><h2>14. When something goes wrong</h2>
+<table>
+<tr><th style="width:30%">Problem</th><th>What to do</th></tr>
+<tr><td>The church screen is blank or shows "No projector"</td><td>Click <b>Open Projector ⧉</b> again (or press <kbd>F5</kbd> in the projector window). Check the cable and that the projector is set to the second screen. Make sure Black is not on (the Black button is highlighted) — press <kbd>B</kbd>.</td></tr>
+<tr><td>Wrong slide on screen</td><td><kbd>B</kbd> to black out, or <b>↩ Back</b>. Then stage the right slide.</td></tr>
+<tr><td>A typo is showing</td><td><kbd>Ctrl</kbd>+<kbd>E</kbd>, fix, <b>Update screen</b>.</td></tr>
+<tr><td>Projector shows an old look after an update</td><td>Press <kbd>F5</kbd> once in the projector window. (It refreshes itself in newer versions.)</td></tr>
+<tr><td>"reconnecting…" at the top</td><td>The link to the server dropped. The screen keeps its last slide. Check the network; it reconnects by itself. In the desktop app everything still works offline.</td></tr>
+<tr><td>Scripture says "not found" or "not available"</td><td>Check the spelling. NIV, NLT, AMP, MSG and similar versions need internet — switch to <b>KJV</b> or <b>WEB</b>, which work offline.</td></tr>
+<tr><td>A video will not play</td><td>Use MP4 files. For long videos paste a link instead of uploading.</td></tr>
+<tr><td>No sound from music or video</td><td>Check the projector computer's volume and output device. In a browser projector window, click <b>Click once to allow music</b> the first time.</td></tr>
+<tr><td>Camera not found</td><td>Plug it into the projector computer, then <b>Find cameras</b> again and allow camera access when asked.</td></tr>
+<tr><td>Voice Detect picks the wrong thing or stops</td><td>Stage the right verse by hand. Check internet and the microphone. Start Listening again.</td></tr>
+<tr><td>Settings won't change</td><td>You may be in <b>Service mode</b> (🔒 Locked). Click it to unlock.</td></tr>
+<tr><td>Everything is stuck</td><td>Press <kbd>F5</kbd> in the control room. Your schedule, songs and live slide are saved on the server and come back.</td></tr>
+</table>
+<div class="box"><b class="t">Reporting a problem</b>Note what you pressed, what you expected and what happened — and the time. <b>⋯ ▸ Activity log</b> (Tools tab) lists recent actions with the time, which helps the administrator find the cause.</div>
+</section>
+
+<section><h2>15. Good habits, backups and who to ask</h2>
+<div class="two">
+<div class="card"><h3>Every service</h3><ul>
+<li>Arrive early and run the checklist (section 2).</li>
+<li>Stage before you go live; read the screen.</li>
+<li>Keep <kbd>B</kbd> under your finger during prayer and the sermon.</li>
+<li>Stay one slide ahead.</li>
+<li>After service: stop music, stop any timer, clear the screen.</li>
+</ul></div>
+<div class="card"><h3>Every week</h3><ul>
+<li>Build the schedule (or load the template) early in the week.</li>
+<li>Add new songs and check the spelling.</li>
+<li><b>⋯ ▸ Download backup ⬇</b> — one file with all songs, schedule, texts and templates. Keep a copy on a flash drive or email it to yourself. <b>Restore from backup ⬆</b> brings it back.</li>
+</ul></div></div>
+<h3>Roles</h3>
+<table>
+<tr><th style="width:28%">Role</th><th>Can do</th></tr>
+<tr><td><b>Operator</b> (media team lead)</td><td>Everything: songs, schedule, media, settings, backups.</td></tr>
+<tr><td><b>Remote volunteer</b></td><td>Only next / previous, Go Live, Black / Logo / Clear and alerts from the phone remote.</td></tr>
+</table>
+<h3>Windows app — updates</h3>
+<p>When a new version is ready the app downloads it quietly and shows <b>"Update ready"</b>. It installs the next time you close the app, or click <b>Restart now</b>. It never restarts by itself during a service. Your songs and settings are kept.</p>
+<h3>Copyright note</h3>
+<p>Only add lyrics the church is licensed to use (CCLI licence, public-domain hymns, or songs the church owns). The CCLI report in the system helps with reporting; keep the licence number up to date in Tools ▸ Church Licence.</p>
+<div class="box"><b class="t">Who to contact</b>Media team lead: ____________________ &nbsp;&nbsp; Phone: ____________________<br>System administrator: ____________________ &nbsp;&nbsp; Phone: ____________________<br>Online address: ______________________________________________</div>
+</section>
+</body></html>
