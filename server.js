@@ -2460,7 +2460,7 @@ initDb()
   .then(restoreState)
   .then(loadCcli)
   .then(listen)
-  .then(() => setTimeout(() => { try { bibleSearch._load(); } catch (e) { console.error('Bible search index failed:', e.message); } }, 1500))
+  .then(() => setTimeout(() => bibleSearch.warm().catch((e) => console.error('Bible search index failed:', e.message)), 1500))
   .then(() => setTimeout(() => migrateMediaToStorage().catch((e) => console.error('Media migration error:', e.message)), 5000));
 
 let shuttingDown = false;
