@@ -144,3 +144,12 @@ test('Planning Center: connect, list plans, import into the schedule; run sheet 
   await api('/api/pco/key', 'DELETE');
   assert.strictEqual((await (await api('/api/pco/status')).json()).configured, false);
 });
+
+test('scripture search endpoint: words, topic, filter, sign-in', async () => {
+  const j = await (await api('/api/scripture/search?q=' + encodeURIComponent('for god so loved the world'))).json();
+  assert.strictEqual(j.results[0].ref, 'John 3:16');
+  const t = await (await api('/api/scripture/search?q=virtue&t=OT&limit=3&version=web')).json();
+  assert.strictEqual(t.topic, 'Virtue'); assert.ok(t.results.every((r) => r.testament === 'OT')); assert.strictEqual(t.version, 'WEB');
+  assert.strictEqual((await (await api('/api/scripture/search?q=')).json()).total, 0);
+  assert.strictEqual((await fetch(BASE + '/api/scripture/search?q=love')).status, 401);
+});

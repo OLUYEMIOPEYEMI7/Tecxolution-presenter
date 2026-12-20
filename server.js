@@ -16,6 +16,7 @@ const lyricsLib = require('./lib/lyrics');
 const songMeta = require('./lib/songmeta');
 const songImport = require('./lib/songimport');
 const pco = require('./lib/planning-center');
+const bibleSearch = require('./lib/bible-search');
 const offlineBible = require('./lib/bible-offline');
 const syncLib = require('./lib/sync');
 
@@ -1429,6 +1430,20 @@ function fetchHelloAoScripture(ref, version, cacheKey, res) {
   });
 }
 
+// Find a verse by its words or its topic (KJV + WEB bundled with the app, works offline).
+app.get('/api/scripture/search', (req, res) => {
+  const q = sec.str(req.query.q, 200).trim();
+  if (!q) return res.json({ query: '', total: 0, results: [], topic: null });
+  const t = String(req.query.t || '').toUpperCase();
+  const version = String(req.query.version || 'kjv').toLowerCase();
+  res.json(bibleSearch.search(q, {
+    testament: t === 'OT' || t === 'NT' ? t : 'all',
+    offset: Math.min(500, Math.max(0, parseInt(req.query.offset, 10) || 0)),
+    limit: Math.min(30, Math.max(1, parseInt(req.query.limit, 10) || 10)),
+    version: version === 'web' ? 'web' : 'kjv',
+  }));
+});
+
 app.get('/api/scripture', async (req, res) => {
   const ref = (req.query.ref || '').trim();
   const version = (req.query.version || 'kjv').trim().toLowerCase();
@@ -2445,6 +2460,7 @@ initDb()
   .then(restoreState)
   .then(loadCcli)
   .then(listen)
+  .then(() => setTimeout(() => { try { bibleSearch._load(); } catch (e) { console.error('Bible search index failed:', e.message); } }, 1500))
   .then(() => setTimeout(() => migrateMediaToStorage().catch((e) => console.error('Media migration error:', e.message)), 5000));
 
 let shuttingDown = false;

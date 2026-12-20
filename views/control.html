@@ -126,8 +126,26 @@
 <h2>Scripture</h2>
       <div class="scripture-box">
         <div style="position:relative;">
-          <input type="text" id="scripture-input" placeholder="e.g. Genesis 1:1 or John 3:16-18" autocomplete="off" />
+          <span class="scr-search-icon" aria-hidden="true">⌕</span>
+          <input type="text" id="scripture-input" class="scr-input" placeholder="John 3:16, words from a verse, or a topic" autocomplete="off" spellcheck="false"
+            aria-describedby="scr-input-hint" aria-controls="ss-list" aria-autocomplete="list" />
+          <button type="button" class="scr-clear" id="scr-clear" aria-label="Clear search" title="Clear (Esc)" hidden>✕</button>
           <div id="book-suggestions" class="book-suggestions"></div>
+        </div>
+        <p class="scr-input-hint" id="scr-input-hint">Type a reference like <b>John 3:16</b>, part of a verse like <b>for God so loved</b>, or a topic like <b>forgiveness</b>.</p>
+        <div id="scr-search" class="scr-search" hidden>
+          <div class="ss-head">
+            <div class="ss-chips" role="group" aria-label="Which part of the Bible">
+              <button type="button" class="ss-chip on" data-t="all" aria-pressed="true">All</button>
+              <button type="button" class="ss-chip" data-t="OT" aria-pressed="false">Old Testament</button>
+              <button type="button" class="ss-chip" data-t="NT" aria-pressed="false">New Testament</button>
+            </div>
+            <span class="ss-count" id="ss-count" aria-live="polite"></span>
+          </div>
+          <div class="ss-topic" id="ss-topic" hidden></div>
+          <div class="ss-list" id="ss-list" role="listbox" aria-label="Matching verses"></div>
+          <button type="button" class="ss-more secondary" id="ss-more" hidden>Show more results</button>
+          <div class="ss-foot"><span><kbd>↑</kbd><kbd>↓</kbd> choose</span><span><kbd>Enter</kbd> preview</span><span><kbd>Shift</kbd>+<kbd>Enter</kbd> live</span><span><kbd>Esc</kbd> close</span><span class="ss-ver" id="ss-ver"></span></div>
         </div>
         <div style="display:flex; gap:8px; margin-top:8px;">
           <div class="testament-dropdown-wrap">
@@ -772,6 +790,7 @@ Chorus
   <script src="/js/control-songs.js"></script>
   <script src="/js/control-live.js"></script>
   <script src="/js/control-more.js"></script>
+  <script src="/js/scripture-search.js"></script>
   <script src="/js/scripture-nav.js"></script>
   <script src="/js/desktop-ui.js"></script>
 </body>
